@@ -1,0 +1,23 @@
+var $name = "World"
+var $greeting1 = "Hello $name"
+var $greeting2 = "Hello %name%"
+var $greeting3 = "Hello %{name}"
+var $greeting4 = "Hello ${name}"
+
+if $greeting1 == "Hello $name" then echo "  PASS: $var remains literal" else echo "  FAIL: $var substitution should not work (%{greeting1})"
+if $greeting2 == "Hello %name%" then echo "  PASS: %var% remains literal" else echo "  FAIL: %var% substitution should not work (%{greeting2})"
+if $greeting3 == "Hello World" then echo "  PASS: %{var} substitution works" else echo "  FAIL: %{var} substitution (%{greeting3})"
+if $greeting4 == "Hello ${name}" then echo "  PASS: ${var} remains literal" else echo "  FAIL: ${var} substitution should not work (%{greeting4})"
+
+# Nested substitution
+var $user = {"name": "Alice", "age": 30}
+var $nested = "User: %{user.name} is %{user.age} years old"
+if $nested == "User: Alice is 30 years old" then echo "  PASS: nested substitution" else echo "  FAIL: nested substitution (%{nested})"
+
+# Multiple substitutions in one string
+var $multi = "%{name}: %{name}"
+if $multi == "World: World" then echo "  PASS: multi occurrence substitution" else echo "  FAIL: multi occurrence substitution (%{multi})"
+
+# At boundaries
+var $boundary = "%{name}%{name}"
+if $boundary == "WorldWorld" then echo "  PASS: boundary substitution" else echo "  FAIL: boundary substitution (%{boundary})"

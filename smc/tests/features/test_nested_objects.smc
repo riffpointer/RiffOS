@@ -1,0 +1,10 @@
+var $data = {
+    "users": [
+        {"name": "A", "age": 10},
+        {"name": "B", "age": 20}
+    ]
+}
+
+if $data.users[1].age != 20 then
+    echo "FAIL: deep access"
+end

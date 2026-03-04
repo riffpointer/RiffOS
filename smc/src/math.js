@@ -10,9 +10,9 @@
         root.SmcMathBuiltins = factory();
     }
 }(typeof self !== 'undefined' ? self : this, function () {
-    const getVal = (v) => (v && typeof v === 'object' && v.__tag === 'float') ? v.value : v;
-    const makeFloat = (v) => ({ __tag: 'float', value: Number(v) });
-    const isFloat = (v) => v && typeof v === 'object' && v.__tag === 'float';
+    const getVal = (typeof global !== 'undefined' && global.getVal) ? global.getVal : ((v) => (v && typeof v === 'object' && v.__tag === 'float') ? v.value : v);
+    const makeFloat = (typeof global !== 'undefined' && global.makeFloat) ? global.makeFloat : ((v) => ({ __tag: 'float', value: Number(v) }));
+    const isFloat = (typeof global !== 'undefined' && global.isFloat) ? global.isFloat : ((v) => v && typeof v === 'object' && v.__tag === 'float');
 
     const MATH_BUILTINS = {
         random: (args) => {
@@ -50,11 +50,11 @@
         },
         sqrt: (args) => {
             const r = Math.sqrt(parseFloat(getVal(args[0]) || 0));
-            return (r % 1 === 0) ? r : makeFloat(r);
+            return makeFloat(r);
         },
         pow: (args) => {
             const r = Math.pow(parseFloat(getVal(args[0]) || 0), parseFloat(getVal(args[1]) || 0));
-            return (r % 1 === 0) ? r : makeFloat(r);
+            return makeFloat(r);
         }
     };
 

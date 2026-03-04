@@ -1,0 +1,16 @@
+# Basic array creation
+var $a = [1, 2, 3]
+if [?typeof $a] != "array" then
+    echo "FAIL: array type detection"
+end
+
+# Empty array
+var $empty = []
+if [?typeof $empty] != "array" then
+    echo "FAIL: empty array type"
+end
+
+# Homogeneous enforcement
+var $nums = [10, 20, 30]
+# Expect runtime error if mixed types not allowed
+# var $bad = [1, "two"]   # should fail without allow_casting

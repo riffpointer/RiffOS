@@ -46,7 +46,11 @@
 
     const getSmcType = (val) => {
         if (val === null) return "none";
-        if (typeof val === 'object' && val.__tag) return val.__tag;
+        if (typeof val === 'object' && val.__tag) {
+            if (val.__tag === 'array') return "array";
+            if (val.__tag === 'object') return "object";
+            return val.__tag;
+        }
         if (typeof val === 'number') return "int";
         return typeof val;
     };
@@ -136,7 +140,7 @@
             return null;
         };
 
-        const ops = [['==', 'eq'], ['!=', 'neq'], ['<=', 'le'], ['>=', 'ge'], ['<', 'lt'], ['>', 'gt'], ['..', 'range'], ['+', 'add'], ['-', 'sub'], ['*', 'mul'], ['/', 'dv']];
+        const ops = [['==', 'eq'], ['!=', 'neq'], ['<=', 'le'], ['>=', 'ge'], ['<', 'lt'], ['>', 'gt'], ['..', 'range'], ['+', 'add'], ['-', 'sub'], ['*', 'mul'], ['/', 'dv'], ['%', 'mod']];
         for (const [op, name] of ops) {
             const parts = splitByOp(expr, op);
             if (parts) {
@@ -174,6 +178,10 @@
                     else if (op === '/') {
                         if (v2 === 0) throw new Error("Division by zero.");
                         r = v1 / v2;
+                    }
+                    else if (op === '%') {
+                        if (v2 === 0) throw new Error("Modulo by zero.");
+                        r = v1 % v2;
                     }
                     return (isAnyFloat || (r % 1 !== 0)) ? makeFloat(r) : r;
                 } else if (op === '+') {
@@ -218,16 +226,105 @@
             } else if (inner.startsWith(':error')) {
                 const val = await evaluateExpression(inner.slice(6).trim(), scope, lineNum, depth, ctx, selfInstance, hooks, procedures, filename, col);
                 return { __tag: 'error', value: val };
-            } else {
+            } else if (inner.startsWith('@')) {
                 return await callFunctionOrProcedure(inner, scope, lineNum, depth, ctx, selfInstance, hooks, procedures, filename, col);
+            } else {
+                // Array Literal [1, 2, 3]
+                if (!inner) return { __tag: 'array', value: [] };
+                const parseArgs = (typeof SmcParser !== 'undefined' && SmcParser.parseProcedureCallArgs) ? SmcParser.parseProcedureCallArgs : 
+                          (typeof global !== 'undefined' && global.parseProcedureCallArgs ? global.parseProcedureCallArgs : ((t, tok) => []));
+                const rawElements = parseArgs(inner, tokenize);
+                const elements = [];
+                for (const el of rawElements) {
+                    elements.push(await evaluateExpression(el, scope, lineNum, depth, ctx, selfInstance, hooks, procedures, filename, col));
+                }
+                return { __tag: 'array', value: elements };
             }
         }
 
+        // Object Literal { "key": value }
+        if (expr.startsWith('{') && expr.endsWith('}')) {
+            const inner = expr.slice(1, -1).trim();
+            if (!inner) return { __tag: 'object', value: {} };
+            
+            const parseArgs = (typeof SmcParser !== 'undefined' && SmcParser.parseProcedureCallArgs) ? SmcParser.parseProcedureCallArgs : 
+                          (typeof global !== 'undefined' && global.parseProcedureCallArgs ? global.parseProcedureCallArgs : ((t, tok) => []));
+            const rawPairs = parseArgs(inner, tokenize); // reuse comma separation logic
+            const obj = {};
+            for (const pair of rawPairs) {
+                const colonIdx = pair.indexOf(':');
+                if (colonIdx === -1) throw new Error(`Syntax Error: Missing ':' in object literal at ${pair}`);
+                const keyExpr = pair.substring(0, colonIdx).trim();
+                const valExpr = pair.substring(colonIdx + 1).trim();
+                
+                const key = await evaluateExpression(keyExpr, scope, lineNum, depth, ctx, selfInstance, hooks, procedures, filename, col);
+                const val = await evaluateExpression(valExpr, scope, lineNum, depth, ctx, selfInstance, hooks, procedures, filename, col);
+                obj[String(getVal(key))] = val;
+            }
+            return { __tag: 'object', value: obj };
+        }
+
         if (expr.startsWith('$')) {
-            const vName = expr.startsWith('$') ? expr : '$' + expr;
-            const currentVars = getAllVariables(scope, ctx);
-            if (currentVars[vName] !== undefined) return currentVars[vName];
-            throw new Error(`Variable ${vName} not defined.`);
+            const vMatch = expr.match(/^(\$[A-Za-z_][A-Za-z0-9_]*)(.*)$/);
+            if (vMatch) {
+                const vName = vMatch[1];
+                const tail = vMatch[2].trim();
+                const currentVars = getAllVariables(scope, ctx);
+                let val = currentVars[vName];
+
+                if (!tail && val === undefined) {
+                    throw new Error(`Variable ${vName} not defined.`);
+                }
+
+                if (tail) {
+                    if (val === undefined) throw new Error(`Variable ${vName} not defined.`);
+                    let cursor = 0;
+                    while (cursor < tail.length) {
+                        if (tail[cursor] === '.') {
+                            // Prop access
+                            let j = cursor + 1;
+                            while (j < tail.length && /[A-Za-z0-9_]/.test(tail[j])) j++;
+                            const prop = tail.substring(cursor + 1, j);
+                            if (!prop) throw new Error("Syntax Error: Missing property name after '.'");
+                            
+                            if (val && val.__tag === 'object') {
+                                val = val.value[prop] ?? null;
+                            } else {
+                                throw new Error(`Type Error: Cannot access property '${prop}' of ${getSmcType(val)}`);
+                            }
+                            cursor = j;
+                        } else if (tail[cursor] === '[') {
+                            // Index access
+                            let innerDepth = 1;
+                            let j = cursor + 1;
+                            while (j < tail.length && innerDepth > 0) {
+                                if (tail[j] === '[') innerDepth++;
+                                if (tail[j] === ']') innerDepth--;
+                                j++;
+                            }
+                            const idxExpr = tail.substring(cursor + 1, j - 1);
+                            const idxVal = getVal(await evaluateExpression(idxExpr, scope, lineNum, depth, ctx, selfInstance, hooks, procedures, filename, col));
+                            
+                            if (val && val.__tag === 'array') {
+                                const i = parseInt(idxVal);
+                                if (isNaN(i)) throw new Error(`Type Error: Array index must be an integer, got ${getSmcType(idxVal)}`);
+                                if (i < 0 || i >= val.value.length) throw new Error(`Runtime Error: Array index ${i} out of bounds (size ${val.value.length})`);
+                                val = val.value[i];
+                            } else if (val && val.__tag === 'object') {
+                                val = val.value[String(idxVal)] ?? null;
+                            } else {
+                                throw new Error(`Type Error: Cannot index ${getSmcType(val)}`);
+                            }
+                            cursor = j;
+                        } else if (/\s/.test(tail[cursor])) {
+                            cursor++;
+                        } else {
+                            throw new Error(`Syntax Error: Unexpected tokens in accessor: ${tail.substring(cursor)}`);
+                        }
+                    }
+                }
+                return val;
+            }
         }
 
         if (expr.startsWith('"') || expr.startsWith("'")) {
@@ -244,6 +341,9 @@
 
             if (typeof SmcUtils !== 'undefined') {
                 return SmcUtils.expandVariables(str, scope, ctx, getAllVariables);
+            }
+            if (typeof global !== 'undefined' && global.expandVariables) {
+                return global.expandVariables(str, scope, ctx, getAllVariables);
             }
             return str;
         }
@@ -262,17 +362,6 @@
         if (expr.toLowerCase() === 'true') return true;
         if (expr.toLowerCase() === 'false') return false;
 
-        // Check if it's just a single variable reference with nothing after it
-        if (expr.startsWith('$')) {
-            const vMatch = expr.match(/^\$[A-Za-z_][A-Za-z0-9_]*/);
-            if (vMatch && vMatch[0].length === expr.length) {
-                const vName = vMatch[0];
-                const currentVars = getAllVariables(scope, ctx);
-                if (currentVars[vName] !== undefined) return currentVars[vName];
-                throw new Error(`Variable ${vName} not defined.`);
-            }
-        }
-
         return expr; 
     };
 
@@ -280,16 +369,15 @@
         const { tokenize } = hooks;
         const tokens = tokenize(inner);
         if (!tokens.length) return null;
-        let name = tokens[0].toLowerCase();
+        const name = tokens[0].toLowerCase();
 
-        if (!name.startsWith('@')) {
-            throw new Error(`Syntax Error: Procedure calls must be prefixed with '@' (e.g. [@${name}]).`);
+        if (!name.startsWith('@') && !name.startsWith('?')) {
+            throw new Error(`Syntax Error: Procedure or Metafunction calls must be prefixed with '@' or '?' (e.g. [@${name}] or [?${name}]).`);
         }
         
         const argText = inner.slice(tokens[0].length).trim();
-        // Since we're in standalone mode, parser functions might not be global yet
-        // but we'll assume they will be loaded in order.
-        const parseArgs = (typeof SmcParser !== 'undefined') ? SmcParser.parseProcedureCallArgs : ((t, tok) => []);
+        const parseArgs = (typeof SmcParser !== 'undefined' && SmcParser.parseProcedureCallArgs) ? SmcParser.parseProcedureCallArgs : 
+                          (typeof global !== 'undefined' && global.parseProcedureCallArgs ? global.parseProcedureCallArgs : ((t, tok) => []));
         const rawArgs = parseArgs(argText, tokenize);
         const callArgs = [];
         for (const arg of rawArgs) {
@@ -299,7 +387,10 @@
         const proc = procedures.get(name);
         if (proc) {
             const procScope = { variables: {}, parent: scope };
-            proc.argNames.forEach((arg, idx) => procScope.variables[arg.startsWith('$') ? arg.slice(1) : '$' + arg] = callArgs[idx] ?? null);
+            proc.argNames.forEach((arg, idx) => {
+                const vName = arg.startsWith('$') ? arg : '$' + arg;
+                procScope.variables[vName] = callArgs[idx] ?? null;
+            });
             ctx.callStack.push({ name: proc.name, args: callArgs, filename, lineNum: lineNum, col: col });
             const res = await runNodes(proc.body, procScope, depth + 1, ctx, selfInstance, hooks, procedures, filename);
             ctx.callStack.pop();
@@ -307,39 +398,13 @@
             if (res.ok === false) throw { type: 'bubble_internal_error', res };
             return null;
         }
-        const builtinName = name.startsWith('@') ? name.slice(1) : name;
+
+        const builtinName = name.slice(1);
         if (ctx.builtins[builtinName]) {
-            if (typeof SmcBuiltins !== 'undefined') {
-                const meta = SmcBuiltins.getMeta(builtinName);
-                if (meta && meta.args) {
-                    for (let i = 0; i < meta.args.length; i++) {
-                        const argMeta = meta.args[i];
-                        const provided = callArgs[i];
-                        
-                        if (argMeta.required && (provided === undefined || provided === null)) {
-                            throw new Error(`Procedure ${builtinName} requires argument ${i + 1} (${argMeta.name})`);
-                        }
-                        
-                        if (provided !== undefined && provided !== null && argMeta.type) {
-                            const pType = getSmcType(provided);
-                            // Allow int where float is expected
-                            if (argMeta.type === 'float' && pType === 'int') {
-                                // OK
-                            } else if (argMeta.type === 'number' && (pType === 'int' || pType === 'float')) {
-                                // OK
-                            } else if (pType !== argMeta.type) {
-                                throw new Error(`Type Error: Procedure ${builtinName} expects ${argMeta.type} for argument ${i + 1} (${argMeta.name}), but got ${pType}`);
-                            }
-                        }
-                    }
-                }
-            }
             return await ctx.builtins[builtinName](callArgs, { scope, lineNum, depth, col, type: 'expression', filename, interpreter: selfInstance });
         }
-        
-        const isMeta = name.startsWith('?');
-        const entity = isMeta ? 'Metafunction' : 'Procedure';
-        throw new Error(`${entity} ${name} not found.`);
+
+        throw new Error(`${name.startsWith('?') ? 'Metafunction' : 'Procedure'} ${name} not found.`);
     };
 
     const evaluateConditionAsync = async (conditionExpr, scope, depth, ctx, selfInstance, hooks, procedures, filename, col = 0) => {
@@ -348,7 +413,11 @@
 
     const handleCommandExecution = async (line, lineNum, scope, ctx, selfInstance, hooks, procedures, filename, skipExpansion = false, col = 0) => {
         const { onCommand, executeCommand, tokenize } = hooks;
-        const expanded = skipExpansion ? line : (typeof SmcUtils !== 'undefined' ? SmcUtils.expandVariables(line, scope, ctx, getAllVariables) : line);
+        let expanded = line;
+        if (!skipExpansion) {
+            if (typeof SmcUtils !== 'undefined') expanded = SmcUtils.expandVariables(line, scope, ctx, getAllVariables);
+            else if (typeof global !== 'undefined' && global.expandVariables) expanded = global.expandVariables(line, scope, ctx, getAllVariables);
+        }
         if (onCommand && !ctx.flags.silent && !ctx.flags.noEcho) onCommand(expanded);
 
         const tokens = tokenize(line); 
@@ -379,6 +448,11 @@
                                     // OK
                                 } else if (argMeta.type === 'number' && (pType === 'int' || pType === 'float')) {
                                     // OK
+                                } else if (argMeta.type.includes('|')) {
+                                    const allowed = argMeta.type.split('|');
+                                    if (!allowed.includes(pType)) {
+                                        throw new Error(`Type Error: Command ${builtinName} expects one of [${argMeta.type}] for argument ${i + 1} (${argMeta.name}), but got ${pType}`);
+                                    }
                                 } else if (pType !== argMeta.type) {
                                     throw new Error(`Type Error: Command ${builtinName} expects ${argMeta.type} for argument ${i + 1} (${argMeta.name}), but got ${pType}`);
                                 }
@@ -387,7 +461,7 @@
                     }
                 }
 
-                const result = await ctx.builtins[builtinName](callArgs.map(getVal), { line: expanded, scope, lineNum, col, type: 'command', filename, interpreter: selfInstance });
+                const result = await ctx.builtins[builtinName](callArgs, { line: expanded, scope, lineNum, col, type: 'command', filename, interpreter: selfInstance });
                 if (result && result.ok === false) {
                     throw new Error(result.error || 'Builtin failed');
                 }
@@ -460,7 +534,10 @@
                                 if (v) res = v.value;
                             }
                         } else {
-                            const expanded = (typeof SmcUtils !== 'undefined') ? SmcUtils.expandVariables(node.thenCmd, catchScope, ctx, getAllVariables) : node.thenCmd;
+                            let expanded = node.thenCmd;
+                            if (typeof SmcUtils !== 'undefined') expanded = SmcUtils.expandVariables(node.thenCmd, catchScope, ctx, getAllVariables);
+                            else if (typeof global !== 'undefined' && global.expandVariables) expanded = global.expandVariables(node.thenCmd, catchScope, ctx, getAllVariables);
+                            
                             if (expanded.toLowerCase().startsWith('return ')) {
                                 const retVal = await evaluateExpression(expanded.slice(7), catchScope, node.lineNum, depth, ctx, selfInstance, hooks, procedures, filename, node.col);
                                 return { signal: SIGNAL_RETURN, value: retVal, ok: true };
@@ -481,16 +558,99 @@
                     }
                     continue;
                 }
-                if (node.type === 'for') {
-                    const rangeObj = await evaluateExpression(node.rangeExpr, scope, node.lineNum, depth, ctx, selfInstance, hooks, procedures, filename, node.col);
-                    if (!rangeObj || typeof rangeObj !== 'object' || rangeObj.__tag !== 'range') {
-                        throw new Error(`Expression does not evaluate to a range: ${node.rangeExpr}`);
+                if (node.type === 'complex_assign') {
+                    const newVal = await evaluateExpression(node.value, scope, node.lineNum, depth, ctx, selfInstance, hooks, procedures, filename, node.col);
+                    const varName = node.name;
+                    const existing = findInScopes(varName, scope, ctx);
+                    if (!existing) {
+                        throw new Error(`Variable ${varName} not defined for complex assignment.`);
                     }
-                    const { start, end } = rangeObj;
-                    for (let val = start; val <= end; val++) {
-                        const loopRes = await runNodes(node.body, { variables: { [node.varName.startsWith('$') ? node.varName : '$' + node.varName]: val }, parent: scope }, depth, ctx, selfInstance, hooks, procedures, filename);
-                        if (loopRes.signal === SIGNAL_BREAK) break;
-                        if (loopRes.signal === SIGNAL_RETURN || !loopRes.ok) return loopRes;
+                    
+                    let target = existing.value;
+                    const tail = node.accessor.trim();
+                    let cursor = 0;
+                    const accessors = [];
+                    while (cursor < tail.length) {
+                        if (tail[cursor] === '.') {
+                            let j = cursor + 1;
+                            while (j < tail.length && /[A-Za-z0-9_]/.test(tail[j])) j++;
+                            accessors.push({ type: 'prop', value: tail.substring(cursor + 1, j) });
+                            cursor = j;
+                        } else if (tail[cursor] === '[') {
+                            let innerDepth = 1;
+                            let j = cursor + 1;
+                            while (j < tail.length && innerDepth > 0) {
+                                if (tail[j] === '[') innerDepth++;
+                                if (tail[j] === ']') innerDepth--;
+                                j++;
+                            }
+                            const idxExpr = tail.substring(cursor + 1, j - 1);
+                            const idxVal = getVal(await evaluateExpression(idxExpr, scope, node.lineNum, depth, ctx, selfInstance, hooks, procedures, filename, node.col));
+                            accessors.push({ type: 'index', value: idxVal });
+                            cursor = j;
+                        } else if (/\s/.test(tail[cursor])) {
+                            cursor++;
+                        } else {
+                            throw new Error(`Syntax Error: Unexpected tokens in accessor: ${tail.substring(cursor)}`);
+                        }
+                    }
+
+                    for (let i = 0; i < accessors.length - 1; i++) {
+                        const acc = accessors[i];
+                        if (acc.type === 'prop') {
+                            if (target && target.__tag === 'object') target = target.value[acc.value];
+                            else throw new Error(`Type Error: Cannot access property '${acc.value}' of ${getSmcType(target)}`);
+                        } else {
+                            if (target && target.__tag === 'array') target = target.value[parseInt(acc.value)];
+                            else if (target && target.__tag === 'object') target = target.value[String(acc.value)];
+                            else throw new Error(`Type Error: Cannot index ${getSmcType(target)}`);
+                        }
+                    }
+
+                    const last = accessors[accessors.length - 1];
+                    if (last.type === 'prop') {
+                        if (target && target.__tag === 'object') target.value[last.value] = newVal;
+                        else throw new Error(`Type Error: Cannot set property '${last.value}' of ${getSmcType(target)}`);
+                    } else {
+                        if (target && target.__tag === 'array') target.value[parseInt(last.value)] = newVal;
+                        else if (target && target.__tag === 'object') target.value[String(last.value)] = newVal;
+                        else throw new Error(`Type Error: Cannot set index of ${getSmcType(target)}`);
+                    }
+                    continue;
+                }
+                if (node.type === 'for') {
+                    const collection = await evaluateExpression(node.rangeExpr, scope, node.lineNum, depth, ctx, selfInstance, hooks, procedures, filename, node.col);
+                    if (collection && typeof collection === 'object' && collection.__tag === 'range') {
+                        const { start, end } = collection;
+                        for (let val = start; val <= end; val++) {
+                            const loopRes = await runNodes(node.body, { variables: { [node.varName.startsWith('$') ? node.varName : '$' + node.varName]: val }, parent: scope }, depth, ctx, selfInstance, hooks, procedures, filename);
+                            if (loopRes.signal === SIGNAL_BREAK) break;
+                            if (loopRes.signal === SIGNAL_RETURN || !loopRes.ok) return loopRes;
+                        }
+                    } else if (collection && typeof collection === 'object' && collection.__tag === 'array') {
+                        for (const val of collection.value) {
+                            const loopRes = await runNodes(node.body, { variables: { [node.varName.startsWith('$') ? node.varName : '$' + node.varName]: val }, parent: scope }, depth, ctx, selfInstance, hooks, procedures, filename);
+                            if (loopRes.signal === SIGNAL_BREAK) break;
+                            if (loopRes.signal === SIGNAL_RETURN || !loopRes.ok) return loopRes;
+                        }
+                    } else {
+                        throw new Error(`Expression does not evaluate to an iterable: ${node.rangeExpr}`);
+                    }
+                    continue;
+                }
+                if (node.type === 'for_kv') {
+                    const collection = await evaluateExpression(node.collectionExpr, scope, node.lineNum, depth, ctx, selfInstance, hooks, procedures, filename, node.col);
+                    if (collection && typeof collection === 'object' && collection.__tag === 'object') {
+                        for (const [k, v] of Object.entries(collection.value)) {
+                            const vars = {};
+                            vars[node.keyVar.startsWith('$') ? node.keyVar : '$' + node.keyVar] = k;
+                            vars[node.valVar.startsWith('$') ? node.valVar : '$' + node.valVar] = v;
+                            const loopRes = await runNodes(node.body, { variables: vars, parent: scope }, depth, ctx, selfInstance, hooks, procedures, filename);
+                            if (loopRes.signal === SIGNAL_BREAK) break;
+                            if (loopRes.signal === SIGNAL_RETURN || !loopRes.ok) return loopRes;
+                        }
+                    } else {
+                        throw new Error(`Expression does not evaluate to an object: ${node.collectionExpr}`);
                     }
                     continue;
                 }
@@ -503,37 +663,31 @@
                 if (node.type === 'assign') {
                     const newVal = await evaluateExpression(node.value, scope, node.lineNum, depth, ctx, selfInstance, hooks, procedures, filename, node.col);
                     const varName = node.name.startsWith('$') ? node.name : '$' + node.name;
-                    
                     const existing = findInScopes(varName, scope, ctx);
-                    if (existing) {
-                        const oldType = getSmcType(existing.value);
-                        const newType = getSmcType(newVal);
-                        
-                        let finalizedVal = newVal;
-                        let typeError = false;
+                    const isDeclaration = node.assignType && node.assignType !== 'reassign';
 
-                        if (!ctx.flags.allowCasting && existing.value !== null) {
-                            if (oldType === "float" && newType === "int") {
-                                finalizedVal = makeFloat(getVal(newVal));
-                            } else if (oldType !== newType) {
-                                typeError = true;
-                            }
+                    if (isDeclaration || !existing) {
+                        if (isDeclaration && existing && existing.scope !== 'global' && existing.scope === scope) {
+                            throw new Error(`Variable ${varName} already declared in this scope.`);
                         }
-
-                        if (typeError) {
-                            throw new Error(`Type mismatch for ${varName}: cannot assign ${newType} to ${oldType}.`);
-                        }
-
-                        if (existing.scope === 'global') ctx.globalScope[varName] = finalizedVal;
-                        else existing.scope.variables[varName] = finalizedVal;
-                    } else {
-                        if (node.assignType === 'global') ctx.globalScope[varName] = newVal;
-                        else {
-                            if (scope.variables[varName] !== undefined) { 
-                                throw new Error(`Variable ${varName} already declared.`);
-                            }
+                        if (node.assignType === 'global') {
+                            ctx.globalScope[varName] = newVal;
+                        } else {
+                            // If not a declaration but variable doesn't exist, auto-declare in current scope
                             scope.variables[varName] = newVal;
                         }
+                    } else {
+                        const oldType = getSmcType(existing.value);
+                        const newType = getSmcType(newVal);
+                        let finalizedVal = newVal;
+                        let typeError = false;
+                        if (!ctx.flags.allowCasting && existing.value !== null) {
+                            if (oldType === "float" && newType === "int") finalizedVal = makeFloat(getVal(newVal));
+                            else if (oldType !== newType) typeError = true;
+                        }
+                        if (typeError) throw new Error(`Type mismatch for ${varName}: cannot assign ${newType} to ${oldType}.`);
+                        if (existing.scope === 'global') ctx.globalScope[varName] = finalizedVal;
+                        else existing.scope.variables[varName] = finalizedVal;
                     }
                     continue;
                 }
@@ -571,43 +725,39 @@
                     continue; 
                 }
                 if (node.type === 'cmd') {
-                    const expand = (typeof SmcUtils !== 'undefined') ? SmcUtils.expandVariables : ((s) => s);
-                    const expandedLine = expand(node.line, scope, ctx, getAllVariables);
-                    const trimmedLine = expandedLine.trim();
-                    
-                    // Validate balance for the whole command line
+                    const trimmedLine = node.line.trim();
                     validateExpressionBalance(trimmedLine);
-
-                    const tokens = tokenize(expandedLine);
-                    if (!tokens.length) continue;
                     if (trimmedLine.startsWith('[') && trimmedLine.endsWith(']')) {
                         const res = await evaluateExpression(trimmedLine, scope, node.lineNum, depth, ctx, selfInstance, hooks, procedures, filename, node.col);
-                        
                         if ((onResult || onCommand) && !ctx.flags.silent) {
                             let displayRes = res;
-                            // If it's a standard command result {ok:true}, treat as null (none)
                             if (res && typeof res === 'object' && res.ok === true && !res.__tag) displayRes = null;
-
                             if (onResult) {
                                 onResult(displayRes);
-                            } else {
+                            } else if (displayRes !== null) {
                                 const type = getSmcType(displayRes);
-                                if (displayRes === null) {
-                                    onCommand("none");
-                                } else {
-                                    const val = getVal(displayRes);
-                                    const valStr = typeof val === 'string' ? `"${val}"` : String(val);
-                                    onCommand(`[:${type} ${valStr}]`);
-                                }
+                                const val = getVal(displayRes);
+                                const valStr = typeof val === 'string' ? `"${val}"` : String(val);
+                                onCommand(`[:${type} ${valStr}]`);
                             }
                         }
                         continue;
-                    }                    const proc = procedures.get(tokens[0].toLowerCase());
+                    }
+                    const tokens = tokenize(node.line);
+                    if (!tokens.length) continue;
+                    const proc = procedures.get(tokens[0].toLowerCase());
                     if (proc) {
                         const parse = (typeof SmcParser !== 'undefined') ? SmcParser.parseProcedureCallArgs : (() => []);
-                        const callArgs = parse(node.line.slice(tokens[0].length).trim(), tokenize);
+                        const callArgsRaw = parse(node.line.slice(tokens[0].length).trim(), tokenize);
+                        const callArgs = [];
+                        for (const arg of callArgsRaw) {
+                            callArgs.push(await evaluateExpression(arg, scope, node.lineNum, depth, ctx, selfInstance, hooks, procedures, filename, node.col));
+                        }
                         const procScope = { variables: {}, parent: scope };
-                        proc.argNames.forEach((arg, idx) => procScope.variables[arg.startsWith('$') ? arg.slice(1) : '$' + arg] = callArgs[idx] ?? null);
+                        proc.argNames.forEach((arg, idx) => {
+                            const vName = arg.startsWith('$') ? arg : '$' + arg;
+                            procScope.variables[vName] = callArgs[idx] ?? null;
+                        });
                         ctx.callStack.push({ name: proc.name, args: callArgs, filename, lineNum: node.lineNum, col: node.col });
                         const res = await runNodes(proc.body, procScope, depth + 1, ctx, selfInstance, hooks, procedures, filename);
                         ctx.callStack.pop();
@@ -620,11 +770,6 @@
             } catch (e) {
                 if (e.type === 'bubble_error') return { signal: SIGNAL_RETURN, value: e.value, ok: true };
                 if (e.type === 'bubble_internal_error') return e.res;
-                
-                // If we are inside a try_catch_block, we should RE-THROW the error
-                // so the outer try/catch can handle it.
-                // We can check if we are inside a try_catch_block by looking at depth or a flag, 
-                // but re-throwing is generally better if we want bubbling.
                 throw e;
             }
         }

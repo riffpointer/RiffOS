@@ -38,33 +38,54 @@
         return base.endsWith(sep) ? base + cleaned : base + sep + cleaned;
     };
 
+    const isFloat = (v) => v && typeof v === 'object' && v.__tag === 'float';
+    const makeFloat = (v) => ({ __tag: 'float', value: Number(v) });
+    const getVal = (v) => (v && typeof v === 'object' && v.value !== undefined && v.__tag) ? v.value : v;
+
+    const stringify = (v) => {
+        const val = getVal(v);
+        if (val === null || val === undefined) return "none";
+        if (typeof v === 'object' && v.__tag === 'array') {
+            return "[" + v.value.map(el => stringify(el)).join(", ") + "]";
+        }
+        if (typeof v === 'object' && v.__tag === 'object') {
+            const pairs = Object.entries(v.value).map(([k, v2]) => `"${k}":${stringify(v2)}`);
+            return "{" + pairs.join(",") + "}";
+        }
+        if (typeof v === 'object' && v.__tag === 'range') return `${v.start}..${v.end}`;
+        
+        // Fallback for raw JS arrays/objects if they leak through
+        if (Array.isArray(v)) return "[" + v.map(el => stringify(el)).join(",") + "]";
+        if (v && typeof v === 'object' && !v.__tag) return JSON.stringify(v);
+
+        return String(val);
+    };
+
     const expandVariables = (str, scope, ctx, getAllVariables) => {
         let out = String(str);
-        const vars = getAllVariables(scope, ctx);
-        const sortedKeys = Object.keys(vars).sort((a, b) => b.length - a.length);
-        sortedKeys.forEach((key) => {
-            let rawVal = vars[key];
-            let val = "";
-            if (rawVal === null) val = "none";
-            else if (typeof rawVal === 'object' && rawVal.__tag === 'range') val = `${rawVal.start}..${rawVal.end}`;
-            else if (typeof rawVal === 'object' && rawVal.__tag === 'float') val = String(rawVal.value);
-            else val = String(rawVal ?? "");
-
-            const baseKey = key.startsWith('$') ? key.substring(1) : key;
-            const safeKey = baseKey.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-            const safeFullKey = key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-
-            out = out.replace(new RegExp(`%${safeKey}%`, 'g'), val);
-            out = out.replace(new RegExp(`%\\{${safeKey}\\}`, 'g'), val);
-            out = out.replace(new RegExp(`\\$\\{${safeKey}\\}`, 'g'), val);
-            out = out.replace(new RegExp(`${safeFullKey}(?![A-Za-z0-9_])`, 'g'), val);
+        
+        const complexRe = /%\{([A-Za-z_][A-Za-z0-9_.]*(?:\[.*?\])*)\}/g;
+        out = out.replace(complexRe, (match, path) => {
+            const parts = path.split('.');
+            const baseVar = '$' + parts[0];
+            const vars = getAllVariables(scope, ctx);
+            let val = vars[baseVar];
+            
+            if (val === undefined) return match;
+            
+            for (let i = 1; i < parts.length; i++) {
+                if (val && val.__tag === 'object') {
+                    val = val.value[parts[i]];
+                } else {
+                    return match;
+                }
+            }
+            
+            return stringify(val);
         });
+
         return out;
     };
 
-    const isFloat = (v) => v && typeof v === 'object' && v.__tag === 'float';
-    const makeFloat = (v) => ({ __tag: 'float', value: Number(v) });
-    const getVal = (v) => isFloat(v) ? v.value : v;
-
-    return { normalize, stripInlineComments, resolveImportPath, expandVariables, isFloat, makeFloat, getVal };
+    return { normalize, stripInlineComments, resolveImportPath, expandVariables, isFloat, makeFloat, getVal, stringify };
 }));

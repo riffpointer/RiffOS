@@ -10,11 +10,14 @@
         root.SmcStringBuiltins = factory();
     }
 }(typeof self !== 'undefined' ? self : this, function () {
-    const getVal = (v) => (v && typeof v === 'object' && v.__tag === 'float') ? v.value : v;
+    const getVal = (v) => (v && typeof v === 'object' && v.value !== undefined && v.__tag) ? v.value : v;
+    const stringify = (v) => (typeof SmcUtils !== 'undefined' ? SmcUtils.stringify(v) : String(getVal(v) ?? ""));
 
     const STRING_BUILTINS = {
         len: (args) => {
-            return String(getVal(args[0]) || "").length;
+            const val = args[0];
+            if (val && val.__tag === 'array') return val.value.length;
+            return String(getVal(val) || "").length;
         },
         upper: (args) => {
             return String(getVal(args[0]) || "").toUpperCase();
@@ -48,15 +51,15 @@
             return str.charAt(index);
         },
         concat: (args) => {
-            return args.map(a => String(getVal(a) ?? "")).join("");
+            return args.map(a => stringify(a)).join("");
         },
         append: (args) => {
-            return args.map(a => String(getVal(a) ?? "")).join("");
+            return args.map(a => stringify(a)).join("");
         }
     };
 
     if (typeof SmcBuiltins !== 'undefined') {
-        SmcBuiltins.setMeta('len', { args: [{ name: 'str', required: true, type: 'string' }] });
+        SmcBuiltins.setMeta('len', { args: [{ name: 'val', required: true, type: 'string|array' }] });
         SmcBuiltins.setMeta('upper', { args: [{ name: 'str', required: true, type: 'string' }] });
         SmcBuiltins.setMeta('lower', { args: [{ name: 'str', required: true, type: 'string' }] });
         SmcBuiltins.setMeta('trim', { args: [{ name: 'str', required: true, type: 'string' }] });

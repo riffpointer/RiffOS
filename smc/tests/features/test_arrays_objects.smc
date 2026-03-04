@@ -1,0 +1,34 @@
+echo "--- Array Test ---"
+var $nums = [1, 2, 3]
+echo [@append "Original: ", $nums]
+[@push $nums, 4]
+echo [@append "Pushed 4: ", $nums]
+var $pop = [@pop $nums]
+echo [@append "Popped: ", $pop]
+echo [@append "Final array: ", $nums]
+
+for $n in $nums do
+    echo [@append "Item: ", $n]
+end
+
+echo "--- Object Test ---"
+var $user = {
+    "name": "Alice",
+    "age": 25
+}
+echo [@append "Original object: ", $user]
+echo [@append "Name: ", $user.name]
+$user.age = 26
+echo [@append "New age: ", $user.age]
+$user["email"] = "alice@example.com"
+echo [@append "Email: ", $user.email]
+
+for $k, $v in $user do
+    echo [@append $k, ": ", $v]
+end
+
+echo "--- Metafunction Test ---"
+echo [@append "Type of $nums: ", [?typeof $nums]]
+echo [@append "Type of $user: ", [?typeof $user]]
+
+echo "--- Done ---"

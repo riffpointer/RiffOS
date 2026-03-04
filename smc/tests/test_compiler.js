@@ -10,12 +10,7 @@ async function runInterpreter(content, filename) {
     const hooks = {
         builtins: {
             echo: (args) => {
-                // Handle complex types (floats) by converting them to string
-                const formatted = args.map(a => {
-                    if (a && typeof a === 'object' && a.__tag === 'float') return String(a.value);
-                    if (a === null) return 'none';
-                    return String(a);
-                }).join(' ');
+                const formatted = args.map(a => Smc.utils.stringify(a)).join(' ');
                 output += formatted + '\n';
                 return { ok: true };
             }
@@ -30,6 +25,11 @@ async function runInterpreter(content, filename) {
 
     await Smc.runScript(content, hooks);
     return output;
+}
+
+function removeIntermediatesAndExecutables(cFile, exeFile) {
+    if (fs.existsSync(cFile)) fs.unlinkSync(cFile);
+    if (fs.existsSync(exeFile)) fs.unlinkSync(exeFile);
 }
 
 async function testFile(smcFile, expectFail = false) {
@@ -68,7 +68,7 @@ async function testFile(smcFile, expectFail = false) {
         } catch (e) {
             console.error('C Compilation Failed:');
             console.error(e.stderr ? e.stderr.toString() : e.message);
-            if (fs.existsSync(cFile)) fs.unlinkSync(cFile);
+            removeIntermediatesAndExecutables(cFile, exeFile);
             return false;
         }
 
@@ -79,8 +79,7 @@ async function testFile(smcFile, expectFail = false) {
         const normalize = (s) => s.trim().replace(/-?\d+\.\d+/g, (m) => parseFloat(m).toFixed(10));
         if (normalize(interpreterOutput) === normalize(exeOutput)) {
             console.log(`SUCCESS: ${filename} outputs match!`);
-            if (fs.existsSync(cFile)) fs.unlinkSync(cFile);
-            if (fs.existsSync(exeFile)) fs.unlinkSync(exeFile);
+            removeIntermediatesAndExecutables(cFile, exeFile);
             return true;
         } else {
             console.log(`FAILURE: ${filename} outputs do not match!`);
@@ -88,8 +87,7 @@ async function testFile(smcFile, expectFail = false) {
             console.log(interpreterOutput);
             console.log('--- Executable ---');
             console.log(exeOutput);
-            if (fs.existsSync(cFile)) fs.unlinkSync(cFile);
-            if (fs.existsSync(exeFile)) fs.unlinkSync(exeFile);
+            removeIntermediatesAndExecutables(cFile, exeFile);
             return false;
         }
     } catch (e) {
@@ -99,6 +97,7 @@ async function testFile(smcFile, expectFail = false) {
         }
         console.error(`ERROR: ${filename} failed unexpectedly: ${e.message}`);
         if (e.stack) console.error(e.stack);
+        removeIntermediatesAndExecutables(cFile, exeFile);
         return false;
     }
 }
@@ -119,6 +118,32 @@ async function runTests() {
         { path: path.join(__dirname, 'err_syntax.smc'), fail: true },
         { path: path.join(__dirname, 'performance.smc'), fail: false }
     ];
+
+    // Add all from features
+    const featuresDir = path.join(__dirname, 'features');
+    if (fs.existsSync(featuresDir)) {
+        fs.readdirSync(featuresDir).forEach(file => {
+            if (file.endsWith('.smc')) {
+                files.push({ path: path.join(featuresDir, file), fail: false });
+            }
+        });
+    }
+
+    // Add imports/main.smc
+    const mainImport = path.join(__dirname, 'imports', 'main.smc');
+    if (fs.existsSync(mainImport)) {
+        files.push({ path: mainImport, fail: false });
+    }
+
+    // Add all from malformed
+    const malformedDir = path.join(__dirname, 'malformed');
+    if (fs.existsSync(malformedDir)) {
+        fs.readdirSync(malformedDir).forEach(file => {
+            if (file.endsWith('.smc')) {
+                files.push({ path: path.join(malformedDir, file), fail: true });
+            }
+        });
+    }
 
     for (const f of files) {
         total++;

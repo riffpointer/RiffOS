@@ -1,0 +1,5 @@
+var $o = {"a": 1}
+
+if $o["missing"] != none then
+    echo "FAIL: missing key should be none"
+end

@@ -1,0 +1,10 @@
+var $o = {"a": 1, "b": 2}
+var $sum = 0
+
+for $k, $v in $o do
+    $sum = $sum + $v
+end
+
+if $sum != 3 then
+    echo "FAIL: object iteration"
+end

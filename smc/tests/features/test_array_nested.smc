@@ -1,0 +1,8 @@
+var $matrix = [
+    [1, 2],
+    [3, 4]
+]
+
+if $matrix[1][0] != 3 then
+    echo "FAIL: nested indexing"
+end

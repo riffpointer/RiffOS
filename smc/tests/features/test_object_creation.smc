@@ -1,0 +1,16 @@
+var $user = {
+    "name": "Alice",
+    "age": 25
+}
+
+if [?typeof $user] != "object" then
+    echo "FAIL: object type"
+end
+
+if $user.name != "Alice" then
+    echo "FAIL: dot access"
+end
+
+if $user["age"] != 25 then
+    echo "FAIL: bracket access"
+end

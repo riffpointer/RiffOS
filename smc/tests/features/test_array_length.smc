@@ -1,0 +1,19 @@
+var $arr = [1, 2, 3]
+
+if [@len $arr] != 3 then
+    echo "FAIL: len"
+end
+
+[@push $arr, 4]
+if [@len $arr] != 4 then
+    echo "FAIL: push"
+end
+
+var $last = [@pop $arr]
+if $last != 4 then
+    echo "FAIL: pop value"
+end
+
+if [@len $arr] != 3 then
+    echo "FAIL: pop size"
+end

@@ -1,0 +1,17 @@
+var $arr = [5, 6, 7]
+
+if $arr[0] != 5 then
+    echo "FAIL: index 0"
+end
+
+if $arr[2] != 7 then
+    echo "FAIL: index 2"
+end
+
+$arr[1] = 99
+if $arr[1] != 99 then
+    echo "FAIL: mutation"
+end
+
+# Bounds test (should error)
+# var $x = $arr[10]

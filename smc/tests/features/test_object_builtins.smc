@@ -1,0 +1,14 @@
+var $o = {"a": 1, "b": 2}
+
+if ![@has_key $o, "a"] then
+    echo "FAIL: has_key"
+end
+
+var $keys = [@keys $o]
+if [?typeof $keys] != "array" then
+    echo "FAIL: keys return type"
+end
+
+if [@len $keys] != 2 then
+    echo "FAIL: keys length"
+end

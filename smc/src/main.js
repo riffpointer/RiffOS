@@ -12,14 +12,16 @@
 }(typeof self !== 'undefined' ? self : this, function (root) {
     const SmcInterpreter = (() => {
         const { SIGNAL_CONTINUE, SIGNAL_BREAK, SIGNAL_RETURN, INTERPRETER_ONLY_FLAGS } = typeof require !== 'undefined' ? require('./constants') : (root.SmcConstants || {});
-        const { normalize, stripInlineComments, resolveImportPath, expandVariables } = typeof require !== 'undefined' ? require('./utils') : (root.SmcUtils || {});
+        const { normalize, stripInlineComments, resolveImportPath, expandVariables, isFloat, makeFloat, getVal: uGetVal, stringify } = typeof require !== 'undefined' ? require('./utils') : (root.SmcUtils || {});
         const { MATH_BUILTINS } = typeof require !== 'undefined' ? require('./math') : (root.SmcMathBuiltins || {});
         const { STRING_BUILTINS } = typeof require !== 'undefined' ? require('./string') : (root.SmcStringBuiltins || {});
+        const { COLLECTIONS_BUILTINS } = typeof require !== 'undefined' ? require('./collections') : (root.SmcCollectionsBuiltins || {});
 
         // Bind basics to global for cross-module visibility before loading parser/interpreter
         const globals = { 
             SIGNAL_CONTINUE, SIGNAL_BREAK, SIGNAL_RETURN, INTERPRETER_ONLY_FLAGS,
-            normalize, stripInlineComments, resolveImportPath, expandVariables, MATH_BUILTINS, STRING_BUILTINS 
+            normalize, stripInlineComments, resolveImportPath, expandVariables, MATH_BUILTINS, STRING_BUILTINS,
+            isFloat, makeFloat, getVal: uGetVal, stringify
         };
         if (typeof global !== 'undefined') Object.assign(global, globals);
         else if (typeof window !== 'undefined') Object.assign(window, globals);
@@ -47,13 +49,13 @@
                 let quoteChar = '';
                 for (let i = 0; i < s.length; i++) {
                     const c = s[i];
-                    if ((c === '"' || c === "'") && (i === 0 || s[i - 1] !== '\\\\')) {
+                    if ((c === '"' || c === "'") && (i === 0 || s[i - 1] !== '\\')) {
                         if (!inQuotes) { inQuotes = true; quoteChar = c; }
                         else if (c === quoteChar) { inQuotes = false; }
                     }
                     if (!inQuotes) {
-                        if (c === '[' || c === '(') depth++;
-                        if (c === ']' || c === ')') depth--;
+                        if (c === '[' || c === '(' || c === '{') depth++;
+                        if (c === ']' || c === ')' || c === '}') depth--;
                         if (c === ' ' && depth === 0) {
                             if (curr) tokens.push(curr);
                             curr = ''; continue;
@@ -88,7 +90,7 @@
                 callStack: [],
                 ignoreNextCommand: false,
                 cwd,
-                builtins: Object.assign({}, MATH_BUILTINS, STRING_BUILTINS, hooks.builtins),
+                builtins: Object.assign({}, MATH_BUILTINS, STRING_BUILTINS, COLLECTIONS_BUILTINS, hooks.builtins),
                 flags: {},
                 procedures: new Map()
             };
@@ -138,6 +140,11 @@
 
             ctx.flags = ctx.flags || {};
             const flagSet = new Set((extracted.flags || []).map(f => f.toLowerCase()));
+            const VALID_FLAGS = new Set(['ignore_errors', 'no_echo', 'silent', 'allow_casting', 'echo_var_values']);
+            for (const f of (extracted.flags || [])) {
+                if (!VALID_FLAGS.has(f.toLowerCase())) throw new Error(`Unknown interpreter flag: ${f}`);
+            }
+
             if (!state) {
                 // Only set initial flags if this is the entry script
                 ctx.flags.ignoreErrors = flagSet.has('ignore_errors');
@@ -210,7 +217,7 @@
             compileToC,
             MATH_BUILTINS,
             STRING_BUILTINS,
-            utils: { normalize, stripInlineComments, resolveImportPath, expandVariables },
+            utils: { normalize, stripInlineComments, resolveImportPath, expandVariables, isFloat, makeFloat, getVal: uGetVal, stringify },
             parser: { parseScriptLines, parseDirective, extractInterpreterFlags, parseAssignment, parseWhile, parseImport, parseScriptBlock, parseProcedureCallArgs, tokenizeSmc, tokenizeForHighlighting },
             interpreter: { findInScopes, getAllVariables, evaluateExpression, callFunctionOrProcedure, evaluateConditionAsync, handleCommandExecution, runNodes, getSmcType, getVal },
             compiler: { generateC }

@@ -38,6 +38,10 @@ const string = require('../src/string.js');
 global.SmcStringBuiltins = string;
 Object.assign(global, string);
 
+const collections = require('../src/collections.js');
+global.SmcCollectionsBuiltins = collections;
+Object.assign(global, collections);
+
 const interpreter = require('../src/interpreter.js');
 global.SmcInterpreterCore = interpreter;
 Object.assign(global, interpreter);
@@ -69,7 +73,8 @@ const mockFs = {
 
 const builtins = {
     echo: (args) => {
-        console.log('    >', args.join(' '));
+        const processed = args.map(a => global.stringify(a));
+        console.log('    >', processed.join(' '));
         return { ok: true };
     },
     wait: async (args) => {
@@ -88,6 +93,7 @@ function robustTokenize(line) {
     let current = "";
     let inQuotes = false;
     let quoteChar = "";
+    let depth = 0;
 
     for (let i = 0; i < line.length; i++) {
         const char = line[i];
@@ -100,10 +106,17 @@ function robustTokenize(line) {
             } else {
                 current += char;
             }
-        } else if (char === ' ' && !inQuotes) {
-            if (current) {
-                tokens.push(current);
-                current = "";
+        } else if (!inQuotes) {
+            if (char === '[' || char === '{' || char === '(') depth++;
+            if (char === ']' || char === '}' || char === ')') depth--;
+
+            if (char === ' ' && depth === 0) {
+                if (current) {
+                    tokens.push(current);
+                    current = "";
+                }
+            } else {
+                current += char;
             }
         } else {
             current += char;

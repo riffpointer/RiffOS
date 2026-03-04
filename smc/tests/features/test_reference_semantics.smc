@@ -1,0 +1,11 @@
+var $arr = [1,2,3]
+
+proc @mutate : $a do
+    $a[0] = 99
+end
+
+[@mutate $arr]
+
+if $arr[0] != 99 then
+    echo "FAIL: reference semantics"
+end

@@ -600,7 +600,8 @@ function launchCommandPrompt(autoRun = null, isBoot = false) {
                 appendLine(stdin);
                 return;
             }
-            appendLine(args.join(' '));
+            const stringify = (typeof SmcUtils !== 'undefined' && SmcUtils.stringify) ? SmcUtils.stringify : (v => String(v));
+            appendLine(args.map(a => stringify(a)).join(' '));
         },
         md(args) {
             const { flags, args: targets } = parseOptionArgs(args);
@@ -744,6 +745,7 @@ function launchCommandPrompt(autoRun = null, isBoot = false) {
         let current = "";
         let inQuotes = false;
         let quoteChar = "";
+        let depth = 0;
 
         for (let i = 0; i < line.length; i++) {
             const char = line[i];
@@ -756,10 +758,17 @@ function launchCommandPrompt(autoRun = null, isBoot = false) {
                 } else {
                     current += char;
                 }
-            } else if (char === ' ' && !inQuotes) {
-                if (current) {
-                    tokens.push(current);
-                    current = "";
+            } else if (!inQuotes) {
+                if (char === '[' || char === '{' || char === '(') depth++;
+                if (char === ']' || char === '}' || char === ')') depth--;
+
+                if (char === ' ' && depth === 0) {
+                    if (current) {
+                        tokens.push(current);
+                        current = "";
+                    }
+                } else {
+                    current += char;
                 }
             } else {
                 current += char;

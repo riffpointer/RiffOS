@@ -1,0 +1,11 @@
+var $arr = []
+var $i = 0
+
+while $i < 1000 do
+    [@push $arr, $i]
+    $i = $i + 1
+end
+
+if [@len $arr] != 1000 then
+    echo "FAIL: stress push"
+end

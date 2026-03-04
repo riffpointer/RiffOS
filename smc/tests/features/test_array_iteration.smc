@@ -1,0 +1,10 @@
+var $arr = [1, 2, 3, 4]
+var $sum = 0
+
+for $n in $arr do
+    $sum = $sum + $n
+end
+
+if $sum != 10 then
+    echo "FAIL: iteration sum"
+end
