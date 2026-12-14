@@ -1,0 +1,122 @@
+:root {
+  color-scheme: light dark;
+
+  --accent: #3b82f6;
+  --accent-hover: #2563eb;
+  --accent-soft: color-mix(in srgb, var(--accent) 18%, transparent);
+
+  --bg-surface-light: rgba(248, 250, 252, 0.84);
+  --bg-surface-dark: rgba(22, 27, 34, 0.82);
+  --bg-elevated-light: rgba(255, 255, 255, 0.94);
+  --bg-elevated-dark: rgba(30, 36, 46, 0.92);
+  --bg-subtle-light: rgba(15, 23, 42, 0.06);
+  --bg-subtle-dark: rgba(255, 255, 255, 0.07);
+  --text-primary-light: #0f172a;
+  --text-primary-dark: #f1f5f9;
+  --text-muted-light: #475569;
+  --text-muted-dark: #94a3b8;
+  --border-light: rgba(15, 23, 42, 0.12);
+  --border-dark: rgba(255, 255, 255, 0.12);
+
+  /* Fallback for browsers without light-dark() */
+  --bg-surface: var(--bg-surface-light);
+  --bg-elevated: var(--bg-elevated-light);
+  --bg-subtle: var(--bg-subtle-light);
+  --text-primary: var(--text-primary-light);
+  --text-muted: var(--text-muted-light);
+  --border-color: var(--border-light);
+
+  @media (prefers-color-scheme: dark) {
+    --bg-surface: var(--bg-surface-dark);
+    --bg-elevated: var(--bg-elevated-dark);
+    --bg-subtle: var(--bg-subtle-dark);
+    --text-primary: var(--text-primary-dark);
+    --text-muted: var(--text-muted-dark);
+    --border-color: var(--border-dark);
+  }
+
+  @supports (color: light-dark(white, black)) {
+    --bg-surface: light-dark(var(--bg-surface-light), var(--bg-surface-dark));
+    --bg-elevated: light-dark(var(--bg-elevated-light), var(--bg-elevated-dark));
+    --bg-subtle: light-dark(var(--bg-subtle-light), var(--bg-subtle-dark));
+    --text-primary: light-dark(var(--text-primary-light), var(--text-primary-dark));
+    --text-muted: light-dark(var(--text-muted-light), var(--text-muted-dark));
+    --border-color: light-dark(var(--border-light), var(--border-dark));
+  }
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --shadow-window: 0 20px 50px rgba(0, 0, 0, 0.45), 0 0 0 1px var(--border-color);
+  --shadow-popover: 0 12px 32px rgba(0, 0, 0, 0.35), 0 0 0 1px var(--border-color);
+  --glass-blur: blur(22px) saturate(180%);
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'JetBrains Mono', 'Cascadia Code', 'Fira Code', Consolas, monospace;
+
+  --scrollbar-track: transparent;
+  --scrollbar-thumb: rgba(148, 163, 184, 0.35);
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+  scrollbar-width: thin;
+  accent-color: var(--accent);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+@supports not (scrollbar-color: auto) {
+  * {
+    scrollbar-width: auto;
+  }
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  ::-webkit-scrollbar-track {
+    background: var(--scrollbar-track);
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb);
+    border-radius: 4px;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  font-family: var(--font-sans);
+  color: var(--text-primary);
+  user-select: none;
+  -webkit-font-smoothing: antialiased;
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+  color: inherit;
+}
+
+/* Syntax highlighting tokens */
+.hl-keyword { color: #c084fc; font-weight: 600; }
+.hl-string { color: #4ade80; }
+.hl-comment { color: #64748b; font-style: italic; }
+.hl-directive { color: #38bdf8; }
+.hl-var { color: #fbbf24; }
+.hl-number { color: #f472b6; }

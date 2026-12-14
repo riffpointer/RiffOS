@@ -1,33 +1,24 @@
 {
-  "name": "glitterOS",
-  "short_name": "glitterOS",
-  "description": "A high-performance, experimental web-based desktop environment featuring a retro-modern dark aesthetic.",
-  "start_url": "./index.html",
+  "name": "RiffOS",
+  "short_name": "RiffOS",
+  "description": "Lightweight, fast, feature-rich web desktop OS simulator.",
+  "start_url": "./",
   "display": "standalone",
-  "background_color": "#1a1a1a",
-  "theme_color": "#0078d7",
-  "categories": [
-    "productivity",
-    "utilities"
-  ],
+  "background_color": "#0d1117",
+  "theme_color": "#0d1117",
+  "orientation": "any",
   "icons": [
     {
       "src": "res/icons/icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
-      "purpose": "any"
-    },
-    {
-      "src": "res/icons/icon-192.png",
-      "sizes": "192x192",
-      "type": "image/png",
-      "purpose": "maskable"
+      "purpose": "any maskable"
     },
     {
       "src": "res/icons/icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any"
+      "purpose": "any maskable"
     }
   ]
 }

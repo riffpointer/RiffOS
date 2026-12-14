@@ -1,0 +1,140 @@
+.os-window {
+  position: fixed;
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--radius-lg);
+  background: var(--bg-elevated);
+  backdrop-filter: var(--glass-blur);
+  box-shadow: var(--shadow-window);
+  overflow: hidden;
+  transition: opacity 0.16s ease, transform 0.16s ease;
+  will-change: transform;
+}
+
+.os-window.minimized {
+  opacity: 0;
+  pointer-events: none;
+  transform: scale(0.92) translateY(20px);
+}
+
+.os-window.maximized,
+.os-window.snapped {
+  border-radius: 0;
+}
+
+.os-window-titlebar {
+  height: 38px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 10px 0 14px;
+  background: var(--bg-surface);
+  border-bottom: 1px solid var(--border-color);
+  cursor: grab;
+  touch-action: none;
+}
+
+.os-window-titlebar:active {
+  cursor: grabbing;
+}
+
+.os-window-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.os-window-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.os-win-ctrl {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-sm);
+  border: none;
+  background: transparent;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  font-size: 14px;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.os-win-ctrl:hover {
+  background: var(--bg-subtle);
+}
+
+.os-win-ctrl.close:hover {
+  background: #ef4444;
+  color: #fff;
+}
+
+.os-window-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  user-select: text;
+}
+
+.os-resize-r {
+  position: absolute;
+  top: 6px;
+  right: 0;
+  bottom: 10px;
+  width: 6px;
+  cursor: ew-resize;
+}
+
+.os-resize-b {
+  position: absolute;
+  left: 6px;
+  right: 10px;
+  bottom: 0;
+  height: 6px;
+  cursor: ns-resize;
+}
+
+.os-resize-rb {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 12px;
+  height: 12px;
+  cursor: nwse-resize;
+}
+
+.os-snap-preview {
+  position: fixed;
+  z-index: 950;
+  background: rgba(59, 130, 246, 0.22);
+  border: 2px solid var(--accent);
+  border-radius: var(--radius-md);
+  pointer-events: none;
+  transition: all 0.12s ease;
+}
+
+@media (max-width: 720px) {
+  .os-window:not(.minimized) {
+    left: 0 !important;
+    top: 36px !important;
+    width: 100vw !important;
+    height: calc(100vh - 84px) !important;
+    border-radius: 0 !important;
+  }
+  .os-resize-r,
+  .os-resize-b,
+  .os-resize-rb {
+    display: none;
+  }
+}

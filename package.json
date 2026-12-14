@@ -1,0 +1,26 @@
+{
+  "name": "riffos",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "description": "RiffOS — Lightweight, fast, feature-rich web desktop OS simulator.",
+  "scripts": {
+    "dev": "vite --port 8080",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --port 8080"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/riffpointer/RiffOS.git"
+  },
+  "license": "GPL-3.0",
+  "dependencies": {
+    "preact": "^10.29.0"
+  },
+  "devDependencies": {
+    "@preact/preset-vite": "^2.10.2",
+    "@types/node": "^24.0.0",
+    "typescript": "^5.8.0",
+    "vite": "^7.0.0"
+  }
+}
