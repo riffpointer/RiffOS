@@ -2,6 +2,7 @@ import { Suspense, lazy } from 'preact/compat';
 import { AppLoading, AppUnavailable } from './AppState';
 import { useEffect, useErrorBoundary, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { appRegistry } from '../core/appRegistry';
+import { toHugeIcon } from '../core/hugeIcons';
 import { registry } from '../core/registry';
 import { windowStore, type SnapSide, type WindowInstance } from '../core/windowStore';
 
@@ -198,7 +199,7 @@ export function Window({ win, isActive }: WindowProps) {
           <div class="os-window-title">
             <button
               type="button"
-              style={{ background: 'none', border: 'none', flexShrink: 0, padding: '0 4px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center' }}
+              style={{ background: 'none', border: 'none', flexShrink: 0, padding: '0 4px', cursor: 'var(--cursor-pointer)', display: 'inline-flex', alignItems: 'center' }}
               class="gos-win-icon" title="Window Menu"
               onClick={(e) => {
                 e.stopPropagation();
@@ -206,7 +207,7 @@ export function Window({ win, isActive }: WindowProps) {
                 openSysMenu(r.left, r.bottom + 2);
               }}
             >
-              <i class={win.icon} style={{ color: appDef?.color }} />
+              <i class={toHugeIcon(win.icon)} style={{ color: appDef?.color }} />
             </button>
             <span class="gos-win-title">{win.title}</span>
           </div>
@@ -216,26 +217,41 @@ export function Window({ win, isActive }: WindowProps) {
               type="button"
               class="os-win-ctrl gos-win-btn"
               title="Minimize"
+              aria-label="Minimize"
               onClick={() => windowStore.minimizeWindow(win.id)}
             >
-              <i class="ri-subtract-line" />
+              <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
+                <path d="M0 5h10" stroke="currentColor" stroke-width="1" />
+              </svg>
             </button>
             <button
               type="button"
               class="os-win-ctrl gos-win-btn"
               title={win.maximized ? 'Restore' : 'Maximize'}
+              aria-label={win.maximized ? 'Restore' : 'Maximize'}
               onClick={() => windowStore.toggleMaximize(win.id)}
             >
-              <i class={win.maximized ? 'ri-checkbox-multiple-blank-line' : 'ri-checkbox-blank-line'} />
+              {win.maximized ? (
+                <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
+                  <path d="M2.5 2.5V0.5h7v7h-2M0.5 2.5h7v7h-7z" fill="none" stroke="currentColor" stroke-width="1" />
+                </svg>
+              ) : (
+                <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
+                  <rect x="0.5" y="0.5" width="9" height="9" fill="none" stroke="currentColor" stroke-width="1" />
+                </svg>
+              )}
             </button>
             </>}
             <button
               type="button"
               class="os-win-ctrl gos-win-btn close gos-win-btn-close"
               title="Close"
+              aria-label="Close"
               onClick={() => windowStore.closeWindow(win.id)}
             >
-              <i class="ri-close-line" />
+              <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
+                <path d="M0.5 0.5l9 9M9.5 0.5l-9 9" stroke="currentColor" stroke-width="1.1" />
+              </svg>
             </button>
           </div>
         </div>
@@ -276,7 +292,7 @@ export function Window({ win, isActive }: WindowProps) {
             else windowStore.focusWindow(win.id);
           }}
         >
-          <i class="ri-window-line" /> Restore
+          <i class="hgi-stroke hgi-browser" /> Restore
         </button>
         <button
           type="button"
@@ -286,7 +302,7 @@ export function Window({ win, isActive }: WindowProps) {
             windowStore.minimizeWindow(win.id);
           }}
         >
-          <i class="ri-subtract-line" /> Minimize
+          <i class="hgi-stroke hgi-minus-sign" /> Minimize
         </button>
         <button
           type="button"
@@ -296,7 +312,7 @@ export function Window({ win, isActive }: WindowProps) {
             windowStore.toggleMaximize(win.id);
           }}
         >
-          <i class="ri-checkbox-blank-line" /> Maximize
+          <i class="hgi-stroke hgi-square" /> Maximize
         </button>
         <div class="os-menu-sep" /></>}
         <button
@@ -307,7 +323,7 @@ export function Window({ win, isActive }: WindowProps) {
             windowStore.closeWindow(win.id);
           }}
         >
-          <i class="ri-close-line" /> Close (Alt+F4)
+          <i class="hgi-stroke hgi-cancel-01" /> Close (Alt+F4)
         </button>
       </div>
     </>

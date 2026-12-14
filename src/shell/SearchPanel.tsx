@@ -1,9 +1,30 @@
 import { AppState } from './AppState';
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useEffect, useMemo, useState } from 'preact/hooks';
 import { appRegistry } from '../core/appRegistry';
+import { fs } from '../core/fileSystem';
+import { toHugeIcon } from '../core/hugeIcons';
 import { processManager } from '../core/processManager';
-import { tileHandlers } from '../core/tileEffect';
 import { windowStore, useWindowStore } from '../core/windowStore';
+
+type SearchTab = 'all' | 'apps' | 'documents' | 'settings';
+
+interface SearchEntry {
+  key: string;
+  kind: 'app' | 'doc' | 'setting';
+  id: string;
+  title: string;
+  subtitle: string;
+  icon: string;
+  color: string;
+  args?: Record<string, unknown>;
+}
+
+const SETTING_ITEMS: SearchEntry[] = [
+  { key: 'set-bg', kind: 'setting', id: 'controlpanel', title: 'Background & Wallpaper', subtitle: 'System settings', icon: 'hgi-stroke hgi-image-01', color: '#38bdf8', args: { section: 'background' } },
+  { key: 'set-col', kind: 'setting', id: 'controlpanel', title: 'Colors & Accent', subtitle: 'System settings', icon: 'hgi-stroke hgi-paint-board', color: '#f472b6', args: { section: 'colors' } },
+  { key: 'set-sys', kind: 'setting', id: 'controlpanel', title: 'Display & System', subtitle: 'System settings', icon: 'hgi-stroke hgi-computer', color: '#60a5fa', args: { section: 'system' } },
+  { key: 'set-abt', kind: 'setting', id: 'controlpanel', title: 'About RiffOS', subtitle: 'System settings', icon: 'hgi-stroke hgi-information-circle', color: '#a78bfa', args: { section: 'about' } },
+];
 
 function fuzzyScore(query: string, target: string): number {
   const q = query.toLowerCase();
@@ -25,40 +46,107 @@ function fuzzyScore(query: string, target: string): number {
 
 export function SearchPanel() {
   const state = useWindowStore();
-  const [query, setQuery] = useState('');
+  const query = state.searchText ?? '';
+  const [tab, setTab] = useState<SearchTab>('all');
   const [selectedIdx, setSelectedIdx] = useState(0);
-  const [focused, setFocused] = useState(false);
-  const inputRef = useRef<HTMLInputElement>(null);
+  const [moreExpanded, setMoreExpanded] = useState(true);
 
-  const apps = useMemo(() => {
-    const all = appRegistry.getAll();
+  const docEntries = useMemo<SearchEntry[]>(() => {
+    const dirs = ['C:\\Users\\User\\Desktop', 'C:\\Users\\User\\Documents'];
+    const out: SearchEntry[] = [];
+    for (const dir of dirs) {
+      const res = fs.ls(dir);
+      const list = res.ok ? (res.items ?? res.entries ?? []) : [];
+      for (const item of list) {
+        if (item.type !== 'file') continue;
+        const fullPath = `${dir}\\${item.name}`;
+        out.push({
+          key: `doc-${fullPath}`,
+          kind: 'doc',
+          id: item.name.endsWith('.smc') ? 'cmd' : 'notepad',
+          title: item.name,
+          subtitle: dir.endsWith('Desktop') ? 'Desktop file' : 'Documents',
+          icon: item.name.endsWith('.smc') ? 'hgi-stroke hgi-file-script' : 'hgi-stroke hgi-file-02',
+          color: '#93c5fd',
+          args: { filePath: fullPath },
+        });
+      }
+    }
+    return out;
+  }, [state.searchOpen]);
+
+  const appEntries = useMemo<SearchEntry[]>(() => {
+    return appRegistry.getAll().map((app) => ({
+      key: `app-${app.id}`,
+      kind: 'app',
+      id: app.id,
+      title: app.name,
+      subtitle: 'Desktop app',
+      icon: toHugeIcon(app.icon),
+      color: app.color,
+    }));
+  }, [state.searchOpen]);
+
+  const filtered = useMemo(() => {
     const q = query.trim();
-    if (!q) return all;
-    return all
-      .map((app) => ({
-        app,
-        score: Math.max(fuzzyScore(q, app.name), fuzzyScore(q, app.exe)),
-      }))
+    const pool =
+      tab === 'apps'
+        ? appEntries
+        : tab === 'documents'
+          ? docEntries
+          : tab === 'settings'
+            ? SETTING_ITEMS
+            : [...appEntries, ...docEntries, ...SETTING_ITEMS];
+
+    if (!q) return pool;
+    return pool
+      .map((item) => ({ item, score: fuzzyScore(q, item.title) }))
       .filter((x) => x.score > 0)
       .sort((a, b) => b.score - a.score)
-      .map((x) => x.app);
-  }, [query, state.searchOpen]);
+      .map((x) => x.item);
+  }, [query, tab, appEntries, docEntries]);
 
   useEffect(() => {
     if (state.searchOpen) {
-      setQuery(state.searchText ?? '');
-      if (state.searchText) windowStore.setPartial({ searchText: undefined });
+      setTab('all');
       setSelectedIdx(0);
-      setTimeout(() => inputRef.current?.focus(), 20);
     }
   }, [state.searchOpen]);
 
+  useEffect(() => {
+    setSelectedIdx(0);
+  }, [query]);
+
+  useEffect(() => {
+    if (!state.searchOpen) return;
+    const onNav = (e: Event) => {
+      const key = (e as CustomEvent<string>).detail;
+      if (key === 'ArrowDown') {
+        setSelectedIdx((i) => Math.min(Math.min(7, filtered.length - 1), i + 1));
+      } else if (key === 'ArrowUp') {
+        setSelectedIdx((i) => Math.max(0, i - 1));
+      } else if (key === 'Enter') {
+        const target = filtered[selectedIdx] ?? filtered[0];
+        if (target) {
+          windowStore.setPartial({ searchOpen: false, searchText: '' });
+          processManager.launchApp(target.id, target.args);
+        }
+      }
+    };
+    window.addEventListener('os-search-nav', onNav);
+    return () => window.removeEventListener('os-search-nav', onNav);
+  }, [state.searchOpen, filtered, selectedIdx]);
+
   if (!state.searchOpen) return null;
 
-  const launch = (id: string) => {
-    windowStore.setPartial({ searchOpen: false });
-    processManager.launchApp(id);
+  const launchEntry = (entry: SearchEntry) => {
+    windowStore.setPartial({ searchOpen: false, searchText: '' });
+    processManager.launchApp(entry.id, entry.args);
   };
+
+  const best = filtered[0] ?? null;
+  const secondary = filtered.slice(1, 8);
+  const selected = filtered[selectedIdx] ?? best;
 
   return (
     <>
@@ -67,79 +155,219 @@ export function SearchPanel() {
         onClick={() => windowStore.setPartial({ searchOpen: false })}
       />
       <div class="os-search-panel">
-        <div style={{ padding: '14px 18px 8px', fontSize: '0.75rem', fontWeight: 600, color: 'rgba(255,255,255,0.65)', textTransform: 'uppercase', letterSpacing: '0.8px' }}>
-          APPS
-        </div>
-        <div style={{ flex: 1, overflowY: 'auto', padding: '0 8px 8px' }}>
-          {apps.length === 0 ? (
-            <AppState icon="ri-search-eye-line" title="No matching apps" detail="Try a shorter name or search by executable.">
-              <button class="os-btn" onClick={() => { setQuery(''); inputRef.current?.focus(); }}>Clear search</button>
-            </AppState>
-          ) : (
-            apps.map((app, idx) => (
+        <div class="os-search-topbar">
+          <div class="os-search-tabs" role="tablist">
+            {(
+              [
+                ['all', 'All'],
+                ['apps', 'Apps'],
+                ['documents', 'Documents'],
+                ['settings', 'Settings'],
+              ] as const
+            ).map(([id, label]) => (
               <button
-                key={app.id}
+                key={id}
                 type="button"
-                class={`app-sidebar-item win10-tile ${idx === selectedIdx ? 'active' : ''}`}
-                style={{ width: '100%', padding: '10px 14px', borderRadius: 0, gap: '14px', color: '#fff' }}
-                {...tileHandlers()}
-                onClick={() => launch(app.id)}
-                onMouseEnter={() => setSelectedIdx(idx)}
+                role="tab"
+                aria-selected={tab === id}
+                class={`os-search-tab ${tab === id ? 'active' : ''}`}
+                onClick={() => {
+                  setTab(id);
+                  setSelectedIdx(0);
+                }}
               >
-                <i class={app.icon} style={{ color: app.color, fontSize: '1.15rem' }} />
-                <span style={{ fontWeight: 400 }}>{app.name}</span>
+                {label}
               </button>
-            ))
-          )}
-        </div>
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            margin: '8px 14px 14px',
-            padding: '0 12px',
-            gap: '10px',
-            backgroundColor: focused ? '#ffffff' : 'rgba(255, 255, 255, 0.08)',
-            border: `2px solid ${focused ? 'var(--accent)' : 'rgba(255, 255, 255, 0.14)'}`,
-            color: focused ? '#111111' : '#ffffff',
-          }}
-        >
-          <i class="ri-search-line" style={{ color: focused ? 'var(--accent)' : '#999' }} />
-          <input
-            ref={inputRef}
-            type="text"
-            style={{
-              flex: 1,
-              background: 'none',
-              border: 'none',
-              outline: 'none',
-              padding: '9px 0',
-              fontSize: '13px',
-              color: focused ? '#111111' : '#ffffff',
-            }}
-            placeholder="Search RiffOS"
-            value={query}
-            onFocus={() => setFocused(true)}
-            onBlur={() => setFocused(false)}
-            onInput={(e) => {
-              setQuery((e.target as HTMLInputElement).value);
-              setSelectedIdx(0);
-            }}
-            onKeyDown={(e) => {
-              if (e.key === 'ArrowDown') {
-                e.preventDefault();
-                setSelectedIdx((i) => Math.min(apps.length - 1, i + 1));
-              } else if (e.key === 'ArrowUp') {
-                e.preventDefault();
-                setSelectedIdx((i) => Math.max(0, i - 1));
-              } else if (e.key === 'Enter' && apps[selectedIdx]) {
-                e.preventDefault();
-                launch(apps[selectedIdx].id);
-              } else if (e.key === 'Escape') {
+            ))}
+          </div>
+          <div class="os-search-top-actions">
+            <button
+              type="button"
+              class="os-search-top-btn"
+              onClick={() => {
                 windowStore.setPartial({ searchOpen: false });
-              }
-            }}
-          />
+                processManager.launchApp('assistant');
+              }}
+            >
+              Feedback
+            </button>
+            <button
+              type="button"
+              class="os-search-top-btn"
+              title="Search settings"
+              onClick={() => {
+                windowStore.setPartial({ searchOpen: false });
+                processManager.launchApp('controlpanel', { section: 'system' });
+              }}
+            >
+              •••
+            </button>
+          </div>
+        </div>
+
+        <div class="os-search-body">
+          <div class="os-search-list">
+            {filtered.length === 0 ? (
+              <AppState
+                icon="hgi-stroke hgi-search-01"
+                title="No results found"
+                detail="Try a different keyword or switch search filters."
+              >
+                <button
+                  type="button"
+                  class="os-btn"
+                  onClick={() => {
+                    windowStore.setPartial({ searchText: '' });
+                  }}
+                >
+                  Clear search
+                </button>
+              </AppState>
+            ) : (
+              <>
+                {best && (
+                  <>
+                    <div class="os-search-sec-title">Best match</div>
+                    <div class={`os-search-best-row ${selectedIdx === 0 ? 'selected' : ''}`}>
+                      <button
+                        type="button"
+                        class="os-search-best-main"
+                        onClick={() => launchEntry(best)}
+                        onMouseEnter={() => setSelectedIdx(0)}
+                      >
+                        <i class={best.icon} style={{ color: best.color, fontSize: '26px', flexShrink: 0 }} />
+                        <div style={{ minWidth: 0 }}>
+                          <div style={{ fontSize: '13.5px', fontWeight: 600, color: '#fff', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                            {best.title}
+                          </div>
+                          <div style={{ fontSize: '11.5px', color: '#b4b4b4' }}>{best.subtitle}</div>
+                        </div>
+                      </button>
+                      <button
+                        type="button"
+                        class="os-search-best-arrow"
+                        title="Open"
+                        onClick={() => launchEntry(best)}
+                      >
+                        <i class="hgi-stroke hgi-arrow-right-01" />
+                      </button>
+                    </div>
+                  </>
+                )}
+
+                {secondary.length > 0 && (
+                  <>
+                    <div class="os-search-sec-title">
+                      {tab === 'documents' ? 'Documents' : tab === 'settings' ? 'Settings' : 'Apps'}
+                    </div>
+                    {secondary.map((entry, idx) => {
+                      const realIdx = idx + 1;
+                      return (
+                        <button
+                          key={entry.key}
+                          type="button"
+                          class={`os-search-item ${selectedIdx === realIdx ? 'selected' : ''}`}
+                          onClick={() => launchEntry(entry)}
+                          onMouseEnter={() => setSelectedIdx(realIdx)}
+                        >
+                          <i class={entry.icon} style={{ color: entry.color, fontSize: '17px', flexShrink: 0 }} />
+                          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                            {entry.title}
+                          </span>
+                          <i class="hgi-stroke hgi-arrow-right-01 os-search-item-chevron" />
+                        </button>
+                      );
+                    })}
+                  </>
+                )}
+
+                {query.trim() && (
+                  <>
+                    <div class="os-search-sec-title">Search the web</div>
+                    <button
+                      type="button"
+                      class="os-search-item"
+                      onClick={() => {
+                        window.open(`https://www.bing.com/search?q=${encodeURIComponent(query.trim())}`, '_blank', 'noopener');
+                        windowStore.setPartial({ searchOpen: false });
+                      }}
+                    >
+                      <i class="hgi-stroke hgi-search-01" style={{ color: '#b4b4b4', fontSize: '16px' }} />
+                      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        <strong>{query.trim()}</strong>
+                        <span style={{ color: '#9e9e9e' }}> - See web results</span>
+                      </span>
+                      <i class="hgi-stroke hgi-arrow-right-01 os-search-item-chevron" />
+                    </button>
+                  </>
+                )}
+              </>
+            )}
+          </div>
+
+          <div class="os-search-preview">
+            {selected && (
+              <>
+                <div class="os-search-hero">
+                  <div class="os-search-hero-top">
+                    <i class={selected.icon} style={{ color: selected.color, fontSize: '46px' }} />
+                    <div class="os-search-hero-title">{selected.title}</div>
+                    <div class="os-search-hero-sub">{selected.subtitle}</div>
+                  </div>
+                  <button
+                    type="button"
+                    class="os-search-hero-action"
+                    onClick={() => launchEntry(selected)}
+                  >
+                    <i class="hgi-stroke hgi-arrow-up-right-01" />
+                    <span>Open</span>
+                  </button>
+                  {moreExpanded && selected.kind === 'app' && (
+                    <button
+                      type="button"
+                      class="os-search-hero-action"
+                      onClick={() => {
+                        windowStore.setPartial({ searchOpen: false });
+                        windowStore.showProperties(`C:\\RiffOS\\System\\${selected.id}.exe`);
+                      }}
+                    >
+                      <i class="hgi-stroke hgi-information-circle" />
+                      <span>App properties</span>
+                    </button>
+                  )}
+                </div>
+                <div class="os-search-chevron-divider">
+                  <button
+                    type="button"
+                    class="os-search-chevron-btn"
+                    title={moreExpanded ? 'Show less' : 'Show more'}
+                    onClick={() => setMoreExpanded((v) => !v)}
+                  >
+                    <i class={moreExpanded ? 'hgi-stroke hgi-arrow-up-01' : 'hgi-stroke hgi-arrow-down-01'} />
+                  </button>
+                </div>
+
+                {docEntries.length > 0 && (
+                  <div class="os-search-recent">
+                    <div class="os-search-sec-title" style={{ paddingLeft: '6px' }}>Recent</div>
+                    {docEntries.slice(0, 4).map((doc) => (
+                      <button
+                        key={doc.key}
+                        type="button"
+                        class="os-search-recent-item"
+                        onClick={() => launchEntry(doc)}
+                      >
+                        <i class={doc.icon} style={{ color: doc.color, fontSize: '15px' }} />
+                        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          {doc.title}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </>
+            )}
+          </div>
         </div>
       </div>
     </>

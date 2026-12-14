@@ -1,0 +1,199 @@
+/* ── Command Prompt window — Windows CMD style ── */
+.gos-cmd {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    background-color: #0c0c0c;
+    color: #cccccc;
+    font-family: var(--font-family-mono);
+    font-size: 1.05rem;
+    overflow: hidden;
+    cursor: var(--cursor-text);
+    user-select: text !important;
+}
+
+.gos-cmd-terminal::selection,
+.gos-cmd-terminal *::selection {
+    background-color: #cccccc;
+    color: #0c0c0c;
+}
+
+.gos-cmd-prompt::selection {
+    background-color: #e8c84a;
+    color: #0c0c0c;
+}
+
+.gos-cmd-syn-kw::selection {
+    background-color: #e8c84a;
+    color: #0c0c0c;
+}
+
+.gos-cmd-syn-op::selection {
+    background-color: #7ec8ff;
+    color: #0c0c0c;
+}
+
+.gos-cmd-syn-num::selection {
+    background-color: #9dde8f;
+    color: #0c0c0c;
+}
+
+.gos-cmd-syn-str::selection {
+    background-color: #ffb6a6;
+    color: #0c0c0c;
+}
+
+.gos-cmd-syn-cmd-valid::selection {
+    background-color: #ffffff;
+    color: #0c0c0c;
+}
+
+.gos-cmd-syn-cmd-invalid::selection {
+    background-color: #f07070;
+    color: #0c0c0c;
+}
+
+/* Hidden real input — captures keystrokes, invisible */
+.gos-cmd-hidden-input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+    width: 1px;
+    height: 1px;
+    left: -999px;
+}
+
+/* Scrollable terminal area — holds all output + inline input */
+.gos-cmd-terminal {
+    flex: 1;
+    overflow-y: auto;
+    padding: 10px 12px 6px;
+    white-space: pre-wrap;
+    word-break: break-all;
+    outline: none;
+    scrollbar-width: thin;
+    scrollbar-color: #3a3a3a #0c0c0c;
+    cursor: var(--cursor-text);
+    user-select: text !important;
+}
+
+.gos-cmd-terminal * {
+    user-select: text !important;
+}
+
+.gos-cmd-terminal::-webkit-scrollbar {
+    width: 8px;
+}
+
+.gos-cmd-terminal::-webkit-scrollbar-track {
+    background: #000;
+}
+
+.gos-cmd-terminal::-webkit-scrollbar-thumb {
+    background: #333;
+    border: 1px solid #111;
+}
+
+.gos-cmd-terminal::-webkit-scrollbar-thumb:hover {
+    background: #444;
+}
+
+/* Generic output line */
+.gos-cmd-line {
+    line-height: 1.55;
+    font-family: inherit;
+    white-space: pre-wrap;
+    min-height: 1.2em;
+    user-select: text !important;
+}
+
+/* Prompt text — amber/gold Windows CMD colour */
+.gos-cmd-prompt {
+    color: #e8c84a;
+}
+
+/* Typed text on the active line */
+.gos-cmd-typed {
+    color: #cccccc;
+}
+
+.gos-cmd-syn-kw {
+    color: #e8c84a;
+}
+
+.gos-cmd-syn-op {
+    color: #7ec8ff;
+}
+
+.gos-cmd-syn-num {
+    color: #9dde8f;
+}
+
+.gos-cmd-syn-str {
+    color: #ffb6a6;
+}
+
+.gos-cmd-syn-com {
+    color: #6a9955;
+    font-style: italic;
+}
+
+.gos-cmd-syn-varref {
+    color: #9cdcfe;
+}
+
+.gos-cmd-syn-proc {
+    color: #c586c0;
+}
+
+.gos-cmd-syn-cmd-valid {
+    color: #ffffff;
+    font-weight: 700;
+}
+
+.gos-cmd-syn-cmd-invalid {
+    color: #f07070;
+    font-weight: 700;
+}
+
+/* Blinking block cursor */
+.gos-cmd-cursor {
+    display: inline-block;
+    background-color: #e8c84a;
+    color: #0c0c0c;
+    min-width: 0.55em;
+    height: 1em;
+    line-height: 1em;
+    vertical-align: baseline;
+    animation: cmd-blink 1.1s step-end infinite;
+}
+
+@keyframes cmd-blink {
+
+    0%,
+    100% {
+        opacity: 1;
+    }
+
+    50% {
+        opacity: 0;
+    }
+}
+
+/* Error output — soft red */
+.gos-cmd-err {
+    color: #f07070;
+}
+
+/* Warning output — amber */
+.gos-cmd-warn {
+    color: #ffcc00;
+}
+
+/* Active input line loses blink when window blurred and becomes a hollow box */
+.gos-cmd-hidden-input:not(:focus)~.gos-cmd-terminal .gos-cmd-cursor {
+    animation: none;
+    background-color: transparent;
+    outline: 1px solid #e8c84a;
+    color: #e8c84a;
+}

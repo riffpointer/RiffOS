@@ -76,7 +76,7 @@ export default function NotepadApp({ winId, args }: AppProps) {
     const name = filePath ? VirtualFileSystem.baseName(filePath) : 'Untitled';
     const res = await windowStore.messageBox('Notepad', `Do you want to save changes to ${name}?`, {
       buttons: 'yesnocancel',
-      icon: 'ri-question-line',
+      icon: 'hgi-stroke hgi-help-circle',
     });
     if (res === 'yes') return await saveFile(false);
     return res === 'no';
@@ -194,7 +194,7 @@ export default function NotepadApp({ winId, args }: AppProps) {
       <div ref={viewPopRef} class="os-popover-menu" {...({ popover: 'auto' } as Record<string, unknown>)}>
         {(['auto', 'plain', 'smc', 'html', 'json'] as const).map((l) => (
           <button key={l} type="button" class="os-menu-item" onClick={() => { closeMenus(); setLang(l); }}>
-            <i class={lang === l ? 'ri-check-line' : 'ri-blank'} /> Syntax: {l.toUpperCase()}
+            <i class={lang === l ? 'hgi-stroke hgi-tick-01' : 'hgi-stroke hgi-square'} /> Syntax: {l.toUpperCase()}
           </button>
         ))}
       </div>
@@ -205,7 +205,7 @@ export default function NotepadApp({ winId, args }: AppProps) {
           class="os-menu-item"
           onClick={() => {
             closeMenus();
-            void windowStore.messageBox('About Notepad', 'RiffOS Notepad\nLightweight editor with live syntax highlighting.', { icon: 'ri-file-text-line' });
+            void windowStore.messageBox('About Notepad', 'RiffOS Notepad\nLightweight editor with live syntax highlighting.', { icon: 'hgi-stroke hgi-file-02' });
           }}
         >
           About Notepad

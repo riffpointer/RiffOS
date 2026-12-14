@@ -67,10 +67,10 @@ export function Toasts() {
               </span>
               <button
                 type="button"
-                style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#aaa', padding: 0 }}
+                style={{ background: 'none', border: 'none', cursor: 'var(--cursor-pointer)', color: '#aaa', padding: 0 }}
                 onClick={() => notificationService.dismissToast(t.id)}
               >
-                <i class="ri-close-line" />
+                <i class="hgi-stroke hgi-cancel-01" />
               </button>
             </div>
           </div>

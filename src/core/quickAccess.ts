@@ -2,12 +2,12 @@
 import { VirtualFileSystem } from './fileSystem';
 
 const icons = new Map([
-  ['Users', 'ri-group-fill'],
-  ['Desktop', 'ri-computer-fill'],
-  ['Documents', 'ri-file-text-fill'],
-  ['Downloads', 'ri-download-fill'],
-  ['Pictures', 'ri-image-fill'],
-  ['Recycle Bin', 'ri-delete-bin-fill'],
+  ['Users', 'hgi-stroke hgi-user-group'],
+  ['Desktop', 'hgi-stroke hgi-computer'],
+  ['Documents', 'hgi-stroke hgi-file-02'],
+  ['Downloads', 'hgi-stroke hgi-download-01'],
+  ['Pictures', 'hgi-stroke hgi-image-01'],
+  ['Recycle Bin', 'hgi-stroke hgi-delete-02'],
 ]);
 
 export function quickAccess() {
@@ -21,6 +21,6 @@ export function quickAccess() {
     if (typeof path !== 'string' || !path || seen.has(path.toLowerCase())) return [];
     seen.add(path.toLowerCase());
     const name = typeof entry === 'object' && entry.name || VirtualFileSystem.baseName(path);
-    return [{ path, name, icon: icons.get(name) ?? 'ri-folder-fill' }];
+    return [{ path, name, icon: icons.get(name) ?? 'hgi-stroke hgi-folder-01' }];
   });
 }

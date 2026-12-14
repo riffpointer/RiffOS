@@ -55,6 +55,6 @@ export const setWallpaper = (url: string, target: 'home' | 'lock' = 'home') => w
 export const systemSleep = () => windowStore.setPartial({ sleeping: true });
 export const lockScreen = () => windowStore.setPartial({ locked: true });
 export const aboutGlitterOS = () => windowStore.setPartial({ aboutOpen: true });
-export const getFullIcon = (name = 'bi-window') => /^(bi|ri)-/.test(name) ? name : 'bi-' + name;
+export const getFullIcon = (name = 'hgi-stroke hgi-browser') => /^(bi|ri)-/.test(name) ? name : 'bi-' + name;
 export const truncateFilename = (name: string, limit: number) =>
   name.length > limit ? name.slice(0, limit - 3) + '...' : name;

@@ -210,7 +210,7 @@ export function Desktop() {
                 toOpen.forEach((id, i) => setTimeout(() => processManager.launchApp(id), i * 100));
               }}
             >
-              <i class="ri-play-line" /> {selected.size > 1 ? `Open (${selected.size} items)` : 'Open'}
+              <i class="hgi-stroke hgi-play" /> {selected.size > 1 ? `Open (${selected.size} items)` : 'Open'}
             </button>
             <button
               type="button"
@@ -221,7 +221,7 @@ export function Desktop() {
                 if (app) windowStore.showProperties(`C:\\RiffOS\\System\\${app.exe}`);
               }}
             >
-              <i class="ri-information-line" /> Properties
+              <i class="hgi-stroke hgi-information-circle" /> Properties
             </button>
             <div class="os-menu-sep" />
             <button
@@ -234,7 +234,7 @@ export function Desktop() {
                 const res = await windowStore.messageBox(
                   'Uninstall Application',
                   `Are you sure you want to uninstall ${app.name}?`,
-                  { buttons: 'yesno', icon: 'ri-delete-bin-line' }
+                  { buttons: 'yesno', icon: 'hgi-stroke hgi-delete-02' }
                 );
                 if (res === 'yes') {
                   appRegistry.unregister(app.id);
@@ -242,7 +242,7 @@ export function Desktop() {
                 }
               }}
             >
-              <i class="ri-delete-bin-line" /> Uninstall
+              <i class="hgi-stroke hgi-delete-02" /> Uninstall
             </button>
           </>
         ) : (
@@ -259,9 +259,9 @@ export function Desktop() {
                 aria-expanded={viewSubmenuOpen}
                 onClick={() => setViewSubmenuOpen((v) => !v)}
               >
-                <i class="ri-layout-grid-line" />
+                <i class="hgi-stroke hgi-grid-view" />
                 <span>View</span>
-                <i class="ri-arrow-right-s-line os-menu-arrow" />
+                <i class="hgi-stroke hgi-arrow-right-01 os-menu-arrow" />
               </button>
               {viewSubmenuOpen && (
                 <div class={`os-submenu ${submenuFlipLeft ? 'flip-left' : ''}`} role="menu">
@@ -297,7 +297,7 @@ export function Desktop() {
                     }}
                   >
                     <span class="os-menu-check-slot">
-                      {autoArrange && <i class="ri-check-line" />}
+                      {autoArrange && <i class="hgi-stroke hgi-tick-01" />}
                     </span>
                     <span>Auto arrange icons</span>
                   </button>
@@ -312,7 +312,7 @@ export function Desktop() {
                     }}
                   >
                     <span class="os-menu-check-slot">
-                      {alignToGrid && <i class="ri-check-line" />}
+                      {alignToGrid && <i class="hgi-stroke hgi-tick-01" />}
                     </span>
                     <span>Align icons to grid</span>
                   </button>
@@ -328,7 +328,7 @@ export function Desktop() {
                     }}
                   >
                     <span class="os-menu-check-slot">
-                      {showDesktopIcons && <i class="ri-check-line" />}
+                      {showDesktopIcons && <i class="hgi-stroke hgi-tick-01" />}
                     </span>
                     <span>Show desktop icons</span>
                   </button>
@@ -343,7 +343,7 @@ export function Desktop() {
                 setSortByName(sortByName === true ? false : true);
               }}
             >
-              <i class="ri-sort-asc" /> Sort by Name ({sortByName ? 'Z-A' : 'A-Z'})
+              <i class="hgi-stroke hgi-sorting-a-z-01" /> Sort by Name ({sortByName ? 'Z-A' : 'A-Z'})
             </button>
             <button
               type="button"
@@ -353,7 +353,7 @@ export function Desktop() {
                 setRefreshTick((t) => t + 1);
               }}
             >
-              <i class="ri-refresh-line" /> Refresh
+              <i class="hgi-stroke hgi-refresh" /> Refresh
             </button>
             <div class="os-menu-sep" />
             <button
@@ -365,7 +365,7 @@ export function Desktop() {
                 if (name) fs.mkdir(`C:\\Users\\User\\Desktop\\${name}`, true);
               }}
             >
-              <i class="ri-folder-add-line" /> New Folder
+              <i class="hgi-stroke hgi-folder-add" /> New Folder
             </button>
             <button
               type="button"
@@ -376,7 +376,7 @@ export function Desktop() {
                 if (name) fs.write(`C:\\Users\\User\\Desktop\\${name}`, '');
               }}
             >
-              <i class="ri-file-add-line" /> New Text Document
+              <i class="hgi-stroke hgi-file-add" /> New Text Document
             </button>
             <div class="os-menu-sep" />
             <button
@@ -387,7 +387,7 @@ export function Desktop() {
                 processManager.launchApp('controlpanel', { section: 'system' });
               }}
             >
-              <i class="ri-computer-line" /> Display settings
+              <i class="hgi-stroke hgi-computer" /> Display settings
             </button>
             <button
               type="button"
@@ -397,7 +397,7 @@ export function Desktop() {
                 processManager.launchApp('controlpanel', { section: 'background' });
               }}
             >
-              <i class="ri-palette-line" /> Personalize
+              <i class="hgi-stroke hgi-paint-board" /> Personalize
             </button>
           </>
         )}

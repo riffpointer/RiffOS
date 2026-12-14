@@ -1,0 +1,150 @@
+/* ── Aero Window Switcher (Shift+Tab) ─────────────────────────────────────── */
+
+/* Dark overlay that covers everything */
+.gos-switcher-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.65);
+    z-index: 9990;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.35s cubic-bezier(0.1, 0.9, 0.2, 1);
+}
+
+.gos-switcher-overlay.active {
+    opacity: 1;
+    pointer-events: auto;
+}
+
+/* Dim menubar + taskbar */
+body.gos-switcher-active #menubar,
+body.gos-switcher-active #taskbar {
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.3s ease;
+}
+
+/* The switcher container — horizontally centered row of thumbnails */
+.gos-switcher {
+    position: fixed;
+    inset: 0;
+    z-index: 9995;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-content: center;
+    align-items: center;
+    gap: 16px;
+    padding: 60px;
+    overflow-y: auto;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.3s cubic-bezier(0.1, 0.9, 0.2, 1);
+
+    /* Hide scrollbar */
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+}
+
+.gos-switcher::-webkit-scrollbar {
+    display: none;
+}
+
+.gos-switcher.active {
+    opacity: 1;
+    pointer-events: auto;
+}
+
+/* Window thumbnail card */
+.gos-switcher-thumb {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    cursor: var(--cursor-pointer);
+    padding: 10px;
+    border: 2px solid transparent;
+    border-radius: 4px;
+    transition: border-color 0.15s, background 0.15s, transform 0.25s cubic-bezier(0.1, 0.9, 0.2, 1);
+    transform: scale(0.85) translateY(20px);
+    opacity: 0;
+    animation: switcher-card-in 0.4s cubic-bezier(0.1, 0.9, 0.2, 1) forwards;
+}
+
+@keyframes switcher-card-in {
+    to {
+        transform: scale(1) translateY(0);
+        opacity: 1;
+    }
+}
+
+.gos-switcher-thumb.selected {
+    border-color: rgba(255, 255, 255, 0.7);
+    background: rgba(255, 255, 255, 0.1);
+}
+
+.gos-switcher-thumb:hover:not(.selected) {
+    background: rgba(255, 255, 255, 0.06);
+}
+
+/* Preview image / snapshot */
+.gos-switcher-preview {
+    width: 180px;
+    height: 110px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 3px;
+    overflow: hidden;
+    background: #1e1e1e;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.8), 0 0 20px rgba(0, 0, 0, 0.4);
+    position: relative;
+}
+
+.gos-switcher-preview-icon {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 10;
+    pointer-events: none;
+    background: radial-gradient(circle, rgba(0, 0, 0, 0.4) 0%, transparent 70%);
+}
+
+.gos-switcher-preview-icon i {
+    font-size: 3.5rem;
+    color: #fff;
+    opacity: 0.7;
+    filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.5));
+}
+
+/* Scaled-down clone of the window */
+.gos-switcher-preview>div {
+    transform-origin: top left;
+    pointer-events: none;
+}
+
+/* Title label under thumbnail */
+.gos-switcher-label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.78rem;
+    color: rgba(255, 255, 255, 0.85);
+    max-width: 180px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.gos-switcher-label i {
+    font-size: 0.85rem;
+    flex-shrink: 0;
+}
+
+/* Utility class for padded app content */
+.gos-app-padded {
+    padding: 16px;
+}

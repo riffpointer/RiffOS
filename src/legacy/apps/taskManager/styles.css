@@ -1,0 +1,299 @@
+/* ── Task Manager — Windows 10 Dark Edition ──────────────────────────────── */
+
+.gos-taskmgr {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    background-color: #1e1e1e;
+    color: #fff;
+    font-family: var(--font-family);
+    overflow: hidden;
+}
+
+/* ── Content View ── */
+.gos-taskmgr-content {
+    flex: 1;
+    overflow-y: auto;
+    position: relative;
+}
+
+.gos-taskmgr-view {
+    display: none;
+    height: 100%;
+    box-sizing: border-box;
+}
+
+.gos-taskmgr-view.active {
+    display: flex;
+    flex-direction: column;
+}
+
+/* ── Table / Listbox ── */
+.gos-taskmgr-table-container {
+    flex: 1;
+    overflow: auto;
+    border: 1px solid #333;
+    background-color: #1a1a1a;
+}
+
+.gos-taskmgr-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.82rem;
+}
+
+.gos-taskmgr-table th {
+    position: sticky;
+    top: 0;
+    background-color: #2b2b2b;
+    text-align: left;
+    padding: 6px 10px;
+    font-weight: 500;
+    border-bottom: 1px solid #444;
+    border-right: 1px solid #3d3d3d;
+    white-space: nowrap;
+    z-index: 10;
+}
+
+.gos-taskmgr-table td {
+    padding: 4px 10px;
+    border-bottom: 1px solid #2a2a2a;
+    border-right: 1px solid #2a2a2a;
+    white-space: nowrap;
+    color: #ccc;
+}
+
+.gos-taskmgr-table tr:hover {
+    background-color: rgba(255, 255, 255, 0.05);
+}
+
+.gos-taskmgr-table tr.selected {
+    background-color: var(--accent-muted);
+    outline: 1px solid var(--accent-color);
+    outline-offset: -1px;
+}
+
+.gos-taskmgr-table tr td:first-child {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.gos-taskmgr-table tr td:first-child i {
+    font-size: 1rem;
+    color: #fff;
+}
+
+/* ── Performance View (Windows Task Manager Dark) ── */
+.gos-taskmgr-perf-layout {
+    display: flex;
+    height: 100%;
+    min-height: 0;
+    background-color: #191919;
+}
+
+.gos-taskmgr-perf-sidebar {
+    width: 210px;
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 8px 6px;
+    background-color: #191919;
+    border-right: 1px solid #2b2b2b;
+    overflow-y: auto;
+}
+
+.gos-taskmgr-perf-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 7px 8px;
+    border-radius: 3px;
+    cursor: var(--cursor-pointer);
+    transition: background-color 0.1s;
+}
+
+.gos-taskmgr-perf-item:hover {
+    background-color: rgba(255, 255, 255, 0.05);
+}
+
+.gos-taskmgr-perf-item.active {
+    background-color: rgba(255, 255, 255, 0.09);
+}
+
+.gos-taskmgr-perf-mini {
+    width: 52px;
+    height: 36px;
+    flex-shrink: 0;
+    background-color: #141414;
+    border: 1px solid #3c3c3c;
+    display: block;
+}
+
+.gos-taskmgr-perf-meta {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+}
+
+.gos-taskmgr-perf-item-title {
+    font-size: 0.82rem;
+    font-weight: 400;
+    color: #ffffff;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.gos-taskmgr-perf-item-sub {
+    font-size: 0.7rem;
+    color: #b5b5b5;
+    line-height: 1.25;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.gos-taskmgr-perf-main {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    padding: 12px 18px 12px;
+    background-color: #191919;
+    overflow-y: auto;
+}
+
+.gos-taskmgr-graph-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 12px;
+    margin-bottom: 4px;
+}
+
+.gos-taskmgr-graph-title {
+    font-size: 1.45rem;
+    font-weight: 400;
+    color: #ffffff;
+    line-height: 1.15;
+}
+
+.gos-taskmgr-graph-hw {
+    font-size: 0.82rem;
+    color: #e0e0e0;
+    text-align: right;
+}
+
+.gos-taskmgr-graph-subrow {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.7rem;
+    color: #999999;
+    margin-bottom: 4px;
+}
+
+.gos-taskmgr-graph-grid {
+    flex: 1;
+    min-height: 150px;
+    display: grid;
+    gap: 4px;
+}
+
+.gos-taskmgr-graph-cell {
+    background-color: #141414;
+    border: 1px solid #3a3a3a;
+    position: relative;
+    overflow: hidden;
+    min-height: 48px;
+}
+
+.gos-taskmgr-canvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+}
+
+.gos-taskmgr-perf-stats {
+    display: flex;
+    gap: 28px;
+    margin-top: 12px;
+    align-items: flex-start;
+    flex-wrap: wrap;
+}
+
+.gos-taskmgr-stat-col {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.gos-taskmgr-stat-row {
+    display: flex;
+    gap: 18px;
+    flex-wrap: wrap;
+}
+
+.gos-taskmgr-stat-label {
+    font-size: 0.7rem;
+    color: #9a9a9a;
+    margin-bottom: 1px;
+}
+
+.gos-taskmgr-stat-val {
+    font-size: 1.12rem;
+    font-weight: 400;
+    color: #ffffff;
+    line-height: 1.15;
+}
+
+.gos-taskmgr-spec-table {
+    display: grid;
+    grid-template-columns: auto auto;
+    gap: 2px 18px;
+    font-size: 0.74rem;
+    line-height: 1.4;
+}
+
+.gos-taskmgr-spec-key {
+    color: #9a9a9a;
+}
+
+.gos-taskmgr-spec-val {
+    color: #e6e6e6;
+}
+
+/* ── Footer ── */
+.gos-taskmgr-footer {
+    padding: 8px 12px;
+    background-color: #252525;
+    border-top: 1px solid #333;
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+}
+
+.gos-taskmgr-btn {
+    padding: 4px 20px;
+    background-color: #333;
+    border: 1px solid #444;
+    color: #fff;
+    font-size: 0.85rem;
+    cursor: var(--cursor-pointer);
+}
+
+.gos-taskmgr-btn:hover {
+    background-color: #444;
+    border-color: #555;
+}
+
+.gos-taskmgr-btn:active {
+    background-color: #222;
+}
+
+.gos-taskmgr-btn:disabled {
+    opacity: 0.5;
+    cursor: var(--cursor-default);
+}

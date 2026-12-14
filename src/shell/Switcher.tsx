@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { windowStore, useWindowStore } from '../core/windowStore';
+import { toHugeIcon } from '../core/hugeIcons';
 
 function Preview({ id }: { id: string }) {
   const viewport = useRef<HTMLDivElement>(null);
@@ -88,7 +89,7 @@ export function Switcher() {
             style={{ animationDelay: i * 30 + 'ms' }}
             onClick={() => windowStore.focusWindow(win.id)}>
             <Preview id={win.id} />
-            <span class="gos-switcher-label"><i class={win.icon} />{win.title}</span>
+            <span class="gos-switcher-label"><i class={toHugeIcon(win.icon)} />{win.title}</span>
           </button>
         ))}
       </div>

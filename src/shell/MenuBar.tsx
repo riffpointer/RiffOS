@@ -26,6 +26,7 @@ export function MenuBar() {
   const appMenuRef = useRef<HTMLDivElement>(null);
   const calPopRef = useRef<HTMLDivElement>(null);
   const clkPopRef = useRef<HTMLDivElement>(null);
+  const suppressClickRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     let rafId = 0;
@@ -86,7 +87,16 @@ export function MenuBar() {
     });
   };
 
+  const notePointerDown = (ref: { current: HTMLDivElement | null }) => {
+    suppressClickRef.current = ref.current?.matches(':popover-open') ? ref.current : null;
+  };
+
   const toggleMenu = (ref: { current: HTMLDivElement | null }, trigger: HTMLElement) => {
+    if (suppressClickRef.current && suppressClickRef.current === ref.current) {
+      suppressClickRef.current = null;
+      return;
+    }
+    suppressClickRef.current = null;
     if (ref.current?.matches(':popover-open')) {
       ref.current.hidePopover();
     } else {
@@ -109,6 +119,7 @@ export function MenuBar() {
           type="button"
           class="os-mbar-btn"
           title="System Menu"
+          onPointerDown={() => notePointerDown(sysMenuRef)}
           onClick={(e) => toggleMenu(sysMenuRef, e.currentTarget)}
           onMouseEnter={(e) => hoverMenu(sysMenuRef, e.currentTarget)}
         >
@@ -167,7 +178,7 @@ export function MenuBar() {
               closeAllPopovers();
               const res = await windowStore.messageBox('Restart', 'Are you sure you want to restart RiffOS?', {
                 buttons: 'yesno',
-                icon: 'ri-restart-line',
+                icon: 'hgi-stroke hgi-reload',
               });
               if (res === 'yes') location.reload();
             }}
@@ -181,7 +192,7 @@ export function MenuBar() {
               closeAllPopovers();
               const res = await windowStore.messageBox('Shut Down', 'Are you sure you want to shut down RiffOS?', {
                 buttons: 'yesno',
-                icon: 'ri-shut-down-line',
+                icon: 'hgi-stroke hgi-shut-down',
               });
               if (res === 'yes') {
                 if (e.ctrlKey) {
@@ -204,6 +215,7 @@ export function MenuBar() {
         <button
           type="button"
           class="os-mbar-btn"
+          onPointerDown={() => notePointerDown(appMenuRef)}
           onClick={(e) => toggleMenu(appMenuRef, e.currentTarget)}
           onMouseEnter={(e) => hoverMenu(appMenuRef, e.currentTarget)}
         >
@@ -275,6 +287,7 @@ export function MenuBar() {
           type="button"
           class="os-mbar-btn"
           title="Calendar"
+          onPointerDown={() => notePointerDown(calPopRef)}
           onClick={(e) => toggleMenu(calPopRef, e.currentTarget)}
           onMouseEnter={(e) => hoverMenu(calPopRef, e.currentTarget)}
         >
@@ -295,7 +308,7 @@ export function MenuBar() {
               {...tileHandlers()}
               onClick={() => setCalDate(new Date(year, month - 1, 1))}
             >
-              <i class="ri-arrow-left-s-line" />
+              <i class="hgi-stroke hgi-arrow-left-01" />
             </button>
             <span style={{ fontSize: '14px', fontWeight: 500 }}>
               {calDate.toLocaleDateString([], { month: 'long', year: 'numeric' })}
@@ -307,7 +320,7 @@ export function MenuBar() {
               {...tileHandlers()}
               onClick={() => setCalDate(new Date(year, month + 1, 1))}
             >
-              <i class="ri-arrow-right-s-line" />
+              <i class="hgi-stroke hgi-arrow-right-01" />
             </button>
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: '2px', textAlign: 'center', fontSize: '12px' }}>
@@ -331,7 +344,7 @@ export function MenuBar() {
                     background: isToday ? 'var(--accent)' : 'rgba(255,255,255,0.02)',
                     color: isToday ? '#fff' : '#eee',
                     fontWeight: isToday ? 700 : 400,
-                    cursor: 'default',
+                    cursor: 'var(--cursor-default)',
                   }}
                 >
                   <span>{day}</span>
@@ -345,6 +358,7 @@ export function MenuBar() {
           type="button"
           class="os-mbar-btn"
           title="Clock"
+          onPointerDown={() => notePointerDown(clkPopRef)}
           onClick={(e) => toggleMenu(clkPopRef, e.currentTarget)}
           onMouseEnter={(e) => hoverMenu(clkPopRef, e.currentTarget)}
         >

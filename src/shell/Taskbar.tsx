@@ -2,6 +2,7 @@ import { useRef, useState } from 'preact/hooks';
 import { StartMenu } from './StartMenu';
 import { appRegistry } from '../core/appRegistry';
 import { windowStore, useWindowStore } from '../core/windowStore';
+import { toHugeIcon } from '../core/hugeIcons';
 
 export function Taskbar() {
   const state = useWindowStore();
@@ -28,15 +29,45 @@ export function Taskbar() {
     <>
       <nav class="os-taskbar" aria-label="Taskbar">
         <StartMenu />
-        <button
-          type="button"
-          class="os-taskbar-search search-box"
-          style={state.searchOpen ? { backgroundColor: 'rgba(255, 255, 255, 0.15)', color: '#fff' } : undefined}
-          title="Search (Alt + S)"
-          onClick={() => windowStore.setPartial({ searchOpen: !state.searchOpen })}
-        >
-          <i class="ri-search-line" /><span>Search RiffOS</span>
-        </button>
+        {state.searchOpen ? (
+          <div class="os-taskbar-search search-box open" title="Search (Alt + S)">
+            <i class="hgi-stroke hgi-search-01" style={{ color: 'var(--accent)' }} />
+            <input
+              type="text"
+              autoFocus
+              placeholder="Type here to search"
+              value={state.searchText ?? ''}
+              style={{
+                flex: 1,
+                minWidth: 0,
+                background: 'transparent',
+                border: 'none',
+                outline: 'none',
+                color: '#ffffff',
+                fontSize: '13px',
+                padding: 0,
+              }}
+              onInput={(e) => windowStore.setPartial({ searchText: (e.target as HTMLInputElement).value })}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape') {
+                  windowStore.setPartial({ searchOpen: false, searchText: '' });
+                } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Enter') {
+                  window.dispatchEvent(new CustomEvent('os-search-nav', { detail: e.key }));
+                  if (e.key === 'Enter') e.preventDefault();
+                }
+              }}
+            />
+          </div>
+        ) : (
+          <button
+            type="button"
+            class="os-taskbar-search search-box"
+            title="Search (Alt + S)"
+            onClick={() => windowStore.setPartial({ searchOpen: true, searchText: '' })}
+          >
+            <i class="hgi-stroke hgi-search-01" /><span>Type here to search</span>
+          </button>
+        )}
 
         <div class="os-running-apps">
         {state.windows.map((win) => {
@@ -54,7 +85,7 @@ export function Taskbar() {
               onContextMenu={(e) => openSysMenu(e, win.id)}
               title={win.title}
             >
-              <i class={win.icon} style={{ color: app?.color, fontSize: '16px' }} />
+              <i class={toHugeIcon(win.icon)} style={{ color: app?.color, fontSize: '16px' }} />
               <span>{win.title}</span>
             </button>
           );
@@ -62,7 +93,7 @@ export function Taskbar() {
         </div>
         <button class="os-taskbar-search" title="Action Centre" onClick={() => windowStore.setPartial({
           actionCentreOpen: !state.actionCentreOpen, searchOpen: false,
-        })}><i class="ri-chat-1-line" /></button>
+        })}><i class="hgi-stroke hgi-bubble-chat" /></button>
         <button class="os-show-desktop" title="Show desktop" onClick={() => {
           const apps = state.windows.filter(w => !w.closing && !w.noControls);
           if (apps.some(w => !w.minimized)) apps.filter(w => !w.minimized).forEach(w => windowStore.minimizeWindow(w.id));
@@ -81,7 +112,7 @@ export function Taskbar() {
                 windowStore.focusWindow(ctxWin.id);
               }}
             >
-              <i class="ri-window-line" /> Restore
+              <i class="hgi-stroke hgi-browser" /> Restore
             </button>
             {!ctxWin.noControls && <>
             <button
@@ -92,7 +123,7 @@ export function Taskbar() {
                 windowStore.minimizeWindow(ctxWin.id);
               }}
             >
-              <i class="ri-subtract-line" /> Minimize
+              <i class="hgi-stroke hgi-minus-sign" /> Minimize
             </button>
             <button
               type="button"
@@ -102,7 +133,7 @@ export function Taskbar() {
                 windowStore.toggleMaximize(ctxWin.id);
               }}
             >
-              <i class="ri-checkbox-blank-line" /> {ctxWin.maximized ? 'Unmaximize' : 'Maximize'}
+              <i class="hgi-stroke hgi-square" /> {ctxWin.maximized ? 'Unmaximize' : 'Maximize'}
             </button>
             </>}
             <div class="os-menu-sep" />
@@ -114,7 +145,7 @@ export function Taskbar() {
                 windowStore.closeWindow(ctxWin.id);
               }}
             >
-              <i class="ri-close-line" /> Close
+              <i class="hgi-stroke hgi-cancel-01" /> Close
             </button>
           </>
         )}

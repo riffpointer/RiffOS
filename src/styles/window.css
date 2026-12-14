@@ -36,7 +36,7 @@
   padding: 0;
   background-color: #2b2b2b;
   border-bottom: 1px solid rgba(255, 255, 255, 0.06);
-  cursor: default;
+  cursor: var(--cursor-default);
   touch-action: none;
 }
 
@@ -67,24 +67,44 @@
   flex: 0 0 46px;
   width: 46px;
   height: 100%;
+  padding: 0;
   border-radius: 0;
   border: none;
   background: transparent;
+  color: rgba(255, 255, 255, 0.9);
   display: flex;
   align-items: center;
   justify-content: center;
-  cursor: pointer;
-  font-size: 0.85rem;
-  transition: background-color 0.1s;
+  cursor: var(--cursor-pointer);
+  transition: background-color 0.08s ease, color 0.08s ease;
+}
+
+.os-win-ctrl svg {
+  display: block;
+  pointer-events: none;
 }
 
 .os-win-ctrl:hover {
-  background-color: rgba(255, 255, 255, 0.1);
+  background-color: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
+  filter: none;
+}
+
+.os-win-ctrl:active {
+  background-color: rgba(255, 255, 255, 0.05);
+  filter: none;
 }
 
 .os-win-ctrl.close:hover {
-  background-color: #e81123;
+  background-color: #c42b1c;
   color: #ffffff;
+  filter: none;
+}
+
+.os-win-ctrl.close:active {
+  background-color: #b22719;
+  color: #ffffff;
+  filter: none;
 }
 
 .os-window-body {
@@ -103,7 +123,7 @@
   right: 0;
   bottom: 10px;
   width: 6px;
-  cursor: ew-resize;
+  cursor: var(--cursor-ew-resize);
 }
 
 .os-resize-b {
@@ -112,7 +132,7 @@
   right: 10px;
   bottom: 0;
   height: 6px;
-  cursor: ns-resize;
+  cursor: var(--cursor-ns-resize);
 }
 
 .os-resize-rb {
@@ -121,7 +141,7 @@
   bottom: 0;
   width: 12px;
   height: 12px;
-  cursor: nwse-resize;
+  cursor: var(--cursor-nwse-resize);
 }
 
 .os-snap-preview {

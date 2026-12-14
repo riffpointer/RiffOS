@@ -47,7 +47,7 @@
   background: transparent;
   font-size: 13px;
   text-align: left;
-  cursor: pointer;
+  cursor: var(--cursor-pointer);
 }
 
 .app-sidebar-item:hover {

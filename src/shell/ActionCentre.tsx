@@ -46,7 +46,7 @@ export function ActionCentre() {
           <span style={{ fontSize: '1rem', fontWeight: 600, color: '#fff' }}>Action Centre</span>
           <button
             type="button"
-            style={{ background: 'none', border: 'none', color: 'var(--accent)', fontSize: '0.78rem', cursor: 'pointer', padding: 0 }}
+            style={{ background: 'none', border: 'none', color: 'var(--accent)', fontSize: '0.78rem', cursor: 'var(--cursor-pointer)', padding: 0 }}
             disabled={!items.length}
             onClick={async e => {
               const cards = Array.from(e.currentTarget.closest('aside')!.querySelectorAll('[data-notification]')).reverse();
@@ -73,7 +73,7 @@ export function ActionCentre() {
               }}
             >
               <div style={{ fontWeight: 600, marginBottom: '4px' }}>
-                <i class="ri-alert-line" /> NotificationService is disabled
+                <i class="hgi-stroke hgi-alert-02" /> NotificationService is disabled
               </div>
               <button
                 type="button"
@@ -87,7 +87,7 @@ export function ActionCentre() {
           )}
 
           {items.length === 0 ? (
-            <AppState icon="ri-notification-3-line" title="No new notifications"
+            <AppState icon="hgi-stroke hgi-notification-03" title="No new notifications"
               detail={svcEnabled ? 'Updates from your apps will appear here.' : 'Restart the notification service to receive updates.'} />
           ) : (
             items.map((n) => (
@@ -106,10 +106,10 @@ export function ActionCentre() {
                     <span style={{ fontSize: '11px', color: '#888' }}>{formatNotifTime(n.timestamp)}</span>
                     <button
                       type="button"
-                      style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#aaa', padding: 0 }}
+                      style={{ background: 'none', border: 'none', cursor: 'var(--cursor-pointer)', color: '#aaa', padding: 0 }}
                       onClick={() => notificationService.dismiss(n.id)}
                     >
-                      <i class="ri-close-line" />
+                      <i class="hgi-stroke hgi-cancel-01" />
                     </button>
                   </div>
                 </div>
@@ -137,15 +137,15 @@ export function ActionCentre() {
         <div style={{ marginTop: 'auto', paddingTop: '12px', borderTop: '1px solid rgba(255, 255, 255, 0.08)', display: 'flex', flexDirection: 'column', gap: '14px' }}>
           <div class="os-ac-tiles">
             <button type="button" class={`os-ac-tile win10-tile ${wifi && !airplane ? 'active' : ''}`} {...tileHandlers()} onClick={() => setWifi(!wifi)}>
-              <i class="ri-wifi-line" style={{ fontSize: '1.2rem' }} />
+              <i class="hgi-stroke hgi-wifi-01" style={{ fontSize: '1.2rem' }} />
               <span>Wi-Fi</span>
             </button>
             <button type="button" class={`os-ac-tile win10-tile ${bt && !airplane ? 'active' : ''}`} {...tileHandlers()} onClick={() => setBt(!bt)}>
-              <i class="ri-bluetooth-line" style={{ fontSize: '1.2rem' }} />
+              <i class="hgi-stroke hgi-bluetooth" style={{ fontSize: '1.2rem' }} />
               <span>Bluetooth</span>
             </button>
             <button type="button" class={`os-ac-tile win10-tile ${airplane ? 'active' : ''}`} {...tileHandlers()} onClick={() => setAirplane(!airplane)}>
-              <i class="ri-plane-line" style={{ fontSize: '1.2rem' }} />
+              <i class="hgi-stroke hgi-airplane-01" style={{ fontSize: '1.2rem' }} />
               <span>Airplane</span>
             </button>
             <button
@@ -154,7 +154,7 @@ export function ActionCentre() {
               {...tileHandlers()}
               onClick={() => windowStore.setPartial({ nightMode: !state.nightMode })}
             >
-              <i class="ri-moon-clear-line" style={{ fontSize: '1.2rem' }} />
+              <i class="hgi-stroke hgi-moon-02" style={{ fontSize: '1.2rem' }} />
               <span>Night Mode</span>
             </button>
             <button
@@ -163,7 +163,7 @@ export function ActionCentre() {
               {...tileHandlers()}
               onClick={() => windowStore.setPartial({ batterySaver: !state.batterySaver })}
             >
-              <i class="ri-battery-2-charge-line" style={{ fontSize: '1.2rem' }} />
+              <i class="hgi-stroke hgi-battery-charging-01" style={{ fontSize: '1.2rem' }} />
               <span>Battery Saver</span>
             </button>
             <button
@@ -172,7 +172,7 @@ export function ActionCentre() {
               {...tileHandlers()}
               onClick={() => windowStore.setPartial({ brightness: state.brightness > 50 ? 45 : 100 })}
             >
-              <i class="ri-sun-line" style={{ fontSize: '1.2rem' }} />
+              <i class="hgi-stroke hgi-sun-01" style={{ fontSize: '1.2rem' }} />
               <span>Brightness</span>
             </button>
           </div>
@@ -186,7 +186,7 @@ export function ActionCentre() {
                 {...tileHandlers()}
                 onClick={() => windowStore.setPartial({ muted: !state.muted })}
               >
-                <i class={state.muted || state.volume === 0 ? 'ri-volume-mute-line' : 'ri-volume-up-line'} />
+                <i class={state.muted || state.volume === 0 ? 'hgi-stroke hgi-volume-off' : 'hgi-stroke hgi-volume-high'} />
               </button>
               <input
                 type="range"
@@ -207,7 +207,7 @@ export function ActionCentre() {
                 {...tileHandlers()}
                 onClick={() => windowStore.setPartial({ brightness: state.brightness > 40 ? 35 : 100 })}
               >
-                <i class="ri-sun-line" />
+                <i class="hgi-stroke hgi-sun-01" />
               </button>
               <input
                 type="range"

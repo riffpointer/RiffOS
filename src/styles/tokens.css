@@ -49,6 +49,17 @@
   --font-family: var(--font-sans);
   --font-family-mono: var(--font-mono);
 
+  /* Custom Breeze-style Cursors */
+  --cursor-default: url("../../res/default.svg") 6 5, default;
+  --cursor-pointer: url("../../res/cursors/pointer.svg") 11 4, pointer;
+  --cursor-text: url("../../res/cursors/text.svg") 16 16, text;
+  --cursor-ew-resize: url("../../res/cursors/ew-resize.svg") 16 16, ew-resize;
+  --cursor-ns-resize: url("../../res/cursors/ns-resize.svg") 16 16, ns-resize;
+  --cursor-nwse-resize: url("../../res/cursors/nwse-resize.svg") 16 16, nwse-resize;
+  --cursor-nesw-resize: url("../../res/cursors/nesw-resize.svg") 16 16, nesw-resize;
+  --cursor-move: url("../../res/cursors/move.svg") 16 16, move;
+  --cursor-not-allowed: url("../../res/cursors/not-allowed.svg") 16 16, not-allowed;
+
   accent-color: var(--accent);
 }
 

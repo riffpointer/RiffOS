@@ -48,7 +48,7 @@ function createHost(winId: string, mount: HTMLElement) {
       }
       const id = windowStore.openWindow({
         ...options, appId: 'dialog', title, content, parentId: winId,
-        icon: options.icon ?? 'ri-window-line',
+        icon: options.icon ?? 'hgi-stroke hgi-browser',
       });
       return handle(id, content);
     },

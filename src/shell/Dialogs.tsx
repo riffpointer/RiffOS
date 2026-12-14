@@ -2,6 +2,7 @@ import { AppState } from './AppState';
 import { quickAccess } from '../core/quickAccess';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { appRegistry } from '../core/appRegistry';
+import { toHugeIcon } from '../core/hugeIcons';
 import { fs, VirtualFileSystem } from '../core/fileSystem';
 import { renderMarkdown } from '../core/markdown';
 import { processManager } from '../core/processManager';
@@ -26,6 +27,9 @@ export function Dialogs() {
 function MessageBoxDialog() {
   const { messageBox } = useWindowStore();
   const ref = useRef<HTMLDialogElement>(null);
+  const lastBoxRef = useRef(messageBox);
+  if (messageBox) lastBoxRef.current = messageBox;
+  const activeBox = messageBox ?? lastBoxRef.current;
 
   useEffect(() => {
     const dlg = ref.current;
@@ -34,9 +38,9 @@ function MessageBoxDialog() {
     else if (!messageBox && dlg.open) dlg.close();
   }, [messageBox]);
 
-  if (!messageBox) return <dialog ref={ref} class="os-dialog" />;
+  if (!activeBox) return <dialog ref={ref} class="os-dialog" />;
 
-  const buttons = messageBox.buttons ?? 'ok';
+  const buttons = activeBox.buttons ?? 'ok';
 
   return (
     <dialog
@@ -46,34 +50,34 @@ function MessageBoxDialog() {
       aria-labelledby="msgbox-title"
       onCancel={(e) => {
         e.preventDefault();
-        messageBox.resolve('cancel');
+        messageBox?.resolve('cancel');
       }}
     >
       <div style={{ padding: '18px 20px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          {messageBox.icon && <i class={messageBox.icon} style={{ fontSize: '22px', color: 'var(--accent)' }} />}
-          <h1 id="msgbox-title" style={{ margin: 0, fontSize: '16px' }}>{messageBox.title}</h1>
+          {activeBox.icon && <i class={toHugeIcon(activeBox.icon)} style={{ fontSize: '22px', color: 'var(--accent)' }} />}
+          <h1 id="msgbox-title" style={{ margin: 0, fontSize: '16px' }}>{activeBox.title}</h1>
         </div>
         <div style={{ fontSize: '13px', color: 'var(--text-muted)', whiteSpace: 'pre-wrap' }}>
-          {messageBox.message}
+          {activeBox.message}
         </div>
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '6px' }}>
           {buttons === 'ok' && (
-            <button type="button" class="os-btn primary" autofocus onClick={() => messageBox.resolve('ok')}>
+            <button type="button" class="os-btn primary" autofocus onClick={() => messageBox?.resolve('ok')}>
               OK
             </button>
           )}
           {(buttons === 'yesno' || buttons === 'yesnocancel') && (
             <>
               {buttons === 'yesnocancel' && (
-                <button type="button" class="os-btn" onClick={() => messageBox.resolve('cancel')}>
+                <button type="button" class="os-btn" onClick={() => messageBox?.resolve('cancel')}>
                   Cancel
                 </button>
               )}
-              <button type="button" class="os-btn" autofocus onClick={() => messageBox.resolve('no')}>
+              <button type="button" class="os-btn" autofocus onClick={() => messageBox?.resolve('no')}>
                 No
               </button>
-              <button type="button" class="os-btn primary" onClick={() => messageBox.resolve('yes')}>
+              <button type="button" class="os-btn primary" onClick={() => messageBox?.resolve('yes')}>
                 Yes
               </button>
             </>
@@ -183,7 +187,7 @@ function FilePickerDialog() {
       const ok = await windowStore.messageBox(
         'Confirm Save As',
         `${VirtualFileSystem.baseName(full)} already exists.\nDo you want to replace it?`,
-        { buttons: 'yesno', icon: 'ri-alert-line' }
+        { buttons: 'yesno', icon: 'hgi-stroke hgi-alert-02' }
       );
       if (ok !== 'yes') return;
     }
@@ -239,7 +243,7 @@ function FilePickerDialog() {
               title="Up"
               onClick={() => setDir(VirtualFileSystem.parentDir(dir))}
             >
-              <i class="ri-arrow-up-line" />
+              <i class="hgi-stroke hgi-arrow-up-01" />
             </button>
             <input
               type="text"
@@ -265,7 +269,7 @@ function FilePickerDialog() {
                 }
               }}
             >
-              <i class="ri-folder-add-line" />
+              <i class="hgi-stroke hgi-folder-add" />
             </button>
           </div>
         </div>
@@ -285,16 +289,16 @@ function FilePickerDialog() {
             ))}
             <div class="os-menu-sep" />
             <button type="button" class="app-sidebar-item" onClick={() => setDir('C:\\Users\\User')}>
-              <i class="ri-user-3-fill" style={{ color: 'var(--accent)' }} />
+              <i class="hgi-stroke hgi-user" style={{ color: 'var(--accent)' }} />
               <span>User</span>
             </button>
             <button type="button" class="app-sidebar-item" onClick={() => setDir('C:\\')}>
-              <i class="ri-hard-drive-2-fill" style={{ color: 'var(--accent)' }} />
+              <i class="hgi-stroke hgi-hard-drive" style={{ color: 'var(--accent)' }} />
               <span>Local Disk (C:)</span>
             </button>
             {!pins.some(pin => pin.path.toLowerCase() === 'c:\\recycle bin') &&
             <button type="button" class="app-sidebar-item" onClick={() => setDir('C:\\Recycle Bin')}>
-              <i class="ri-delete-bin-fill" style={{ color: '#94a3b8' }} />
+              <i class="hgi-stroke hgi-delete-02" style={{ color: '#94a3b8' }} />
               <span>Recycle Bin</span>
             </button>}
           </div>
@@ -309,7 +313,7 @@ function FilePickerDialog() {
               <tbody>
                 {items.length === 0 && (
                   <tr><td colSpan={2}>
-                    <AppState icon={listing.ok ? 'ri-folder-open-line' : 'ri-folder-warning-line'}
+                    <AppState icon={listing.ok ? 'hgi-stroke hgi-folder-open' : 'hgi-stroke hgi-folder-remove'}
                       error={!listing.ok}
                       title={!listing.ok ? 'Folder unavailable' : allItems.length ? 'No matching files' : 'This folder is empty'}
                       detail={listing.error || (allItems.length ? 'Choose another file type to see more files.' : 'Choose another folder or add a file here.')} />
@@ -323,7 +327,7 @@ function FilePickerDialog() {
                       setMenu({ path: item.path, x: Math.max(0, Math.min(innerWidth - 220, e.clientX)), y: Math.max(0, Math.min(innerHeight - 130, e.clientY)) });
                     }}
                     class={fileName === item.name ? 'selected' : ''}
-                    style={{ cursor: 'pointer' }}
+                    style={{ cursor: 'var(--cursor-pointer)' }}
                     onClick={() => {
                       if (item.type === 'file') setFileName(item.name);
                     }}
@@ -334,7 +338,7 @@ function FilePickerDialog() {
                   >
                     <td>
                       <i
-                        class={item.type === 'dir' ? 'ri-folder-fill' : 'ri-file-text-line'}
+                        class={item.type === 'dir' ? 'hgi-stroke hgi-folder-01' : 'hgi-stroke hgi-file-02'}
                         style={{ color: item.type === 'dir' ? '#f59e0b' : 'var(--accent)', marginRight: '8px' }}
                       />
                       {rename === item.path ? <input class="os-input" defaultValue={item.name}
@@ -462,7 +466,7 @@ function PropertiesModal() {
             <div><strong>Modified:</strong> {new Date(stat.updatedAt).toLocaleString()}</div>
           </>
         ) : (
-          <AppState icon="ri-file-warning-line" title="Item unavailable" error
+          <AppState icon="hgi-stroke hgi-alert-02" title="Item unavailable" error
             detail={propertiesDialog.path + ' may have moved or been deleted.'} />
         )}
         <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '8px' }}>
@@ -507,7 +511,7 @@ function OpenWithModal() {
           Choose an app to open {VirtualFileSystem.baseName(openWithDialog.path)}:
         </div>
         <div style={{ maxHeight: '260px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '4px' }}>
-          {!apps.length && <AppState icon="ri-apps-line" title="No apps available" detail="Install an app that supports this file type." />}
+          {!apps.length && <AppState icon="hgi-stroke hgi-grid-view" title="No apps available" detail="Install an app that supports this file type." />}
           {apps.map((app) => (
             <button
               key={app.id}
@@ -519,7 +523,7 @@ function OpenWithModal() {
                 processManager.launchApp(app.id, { filePath: target });
               }}
             >
-              <i class={app.icon} style={{ color: app.color, fontSize: '18px' }} />
+              <i class={toHugeIcon(app.icon)} style={{ color: app.color, fontSize: '18px' }} />
               <span>{app.name}</span>
             </button>
           ))}
@@ -544,23 +548,23 @@ function AboutModal() {
     <dialog ref={ref} class={docs ? 'os-dialog os-about os-docs' : 'os-dialog os-about'}
       aria-label={docs ? 'SMC documentation' : 'About RiffOS'} onCancel={close}>
       <button class="os-about-close" title="Close" aria-label="Close" onClick={close}>
-        <i class="ri-close-line" />
+        <i class="hgi-stroke hgi-cancel-01" />
       </button>
       {docs ? (
         <>
           <button class="os-about-back" onClick={() => setDocs(false)}>
-            <i class="ri-arrow-left-line" /> About RiffOS
+            <i class="hgi-stroke hgi-arrow-left-01" /> About RiffOS
           </button>
           <div class="md-body" dangerouslySetInnerHTML={{ __html: renderMarkdown(smcIntroMd) }} />
         </>
       ) : (
         <div class="os-about-main">
-          <h1><i class="ri-pulse-fill" aria-hidden="true" />RiffOS</h1>
+          <h1><i class="hgi-stroke hgi-activity-01" aria-hidden="true" />RiffOS</h1>
           <p>Version 2.0 &middot; GPL-3.0</p>
           <nav>
             <button onClick={() => setDocs(true)}>SMC docs</button>
             <a href="https://github.com/riffpointer/RiffOS" target="_blank" rel="noopener noreferrer">
-              GitHub <i class="ri-arrow-right-up-line" />
+              GitHub <i class="hgi-stroke hgi-arrow-up-right-01" />
             </a>
           </nav>
         </div>

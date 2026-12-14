@@ -1,5 +1,6 @@
-ï»¿import { render, type ComponentChildren } from 'preact';
+import { render, type ComponentChildren } from 'preact';
 import { windowStore, type WindowInstance } from '../core/windowStore';
+import { toHugeIcon } from '../core/hugeIcons';
 
 interface StateProps {
   icon: string;
@@ -29,15 +30,15 @@ export function stateElement(props: StateProps) {
 
 export function AppUnavailable({ win, retry }: { win: WindowInstance; retry?: () => void }) {
   return (
-    <AppState icon={retry ? 'ri-error-warning-line' : 'ri-apps-2-line'} error
-      title={retry ? 'Couldnâ€™t open ' + win.title : 'App unavailable'}
+    <AppState icon={retry ? 'hgi-stroke hgi-alert-circle' : 'hgi-stroke hgi-grid-view'} error
+      title={retry ? 'Couldn’t open ' + win.title : 'App unavailable'}
       detail={retry ? 'Try opening the app again. If the problem continues, close this window and reopen RiffOS.'
-        : 'RiffOS couldnâ€™t find â€œ' + win.appId + 'â€. Search your installed apps for another way to continue.'}>
+        : 'RiffOS couldn’t find “' + win.appId + '”. Search your installed apps for another way to continue.'}>
       <button class="os-btn primary" onClick={retry ?? (() => {
         windowStore.closeWindow(win.id);
         windowStore.setPartial({ searchOpen: true });
       })}>
-        <i class={retry ? 'ri-refresh-line' : 'ri-search-line'} />{retry ? 'Try again' : 'Find an app'}
+        <i class={retry ? 'hgi-stroke hgi-refresh' : 'hgi-stroke hgi-search-01'} />{retry ? 'Try again' : 'Find an app'}
       </button>
       <button class="os-btn" onClick={() => windowStore.closeWindow(win.id)}>Close</button>
     </AppState>
@@ -47,8 +48,8 @@ export function AppUnavailable({ win, retry }: { win: WindowInstance; retry?: ()
 export function AppLoading({ win }: { win: WindowInstance }) {
   return (
     <div class="os-loading" role="status" aria-busy="true">
-      <i class={win.icon} aria-hidden="true" />
-      <span>Opening {win.title}â€¦</span>
+      <i class={toHugeIcon(win.icon)} aria-hidden="true" />
+      <span>Opening {win.title}…</span>
       <div class="os-shimmer" />
     </div>
   );

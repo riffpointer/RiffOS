@@ -37,7 +37,7 @@ export default function SyslogApp(_props: AppProps) {
         </select>
         <div style={{ flex: 1 }} />
         <button type="button" class="os-btn" disabled={!logs.length} onClick={() => sysLog.clear()}>
-          <i class="ri-delete-bin-line" /> Clear Log
+          <i class="hgi-stroke hgi-delete-02" /> Clear Log
         </button>
       </div>
 
@@ -51,7 +51,7 @@ export default function SyslogApp(_props: AppProps) {
           color: '#e2e8f0',
         }}
       >
-        {!visible.length && <AppState icon="ri-file-list-3-line" title={logs.length ? 'No matching events' : 'Log cleared'}
+        {!visible.length && <AppState icon="hgi-stroke hgi-file-02" title={logs.length ? 'No matching events' : 'Log cleared'}
           detail={logs.length ? 'Choose another severity to see more events.' : 'New system events will appear here.'}>
           {logs.length > 0 && <button class="os-btn" onClick={() => setFilter('all')}>Show all events</button>}
         </AppState>}

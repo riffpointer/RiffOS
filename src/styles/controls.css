@@ -1,4 +1,4 @@
-﻿/* Keep hover and pressed feedback independent of layout. */
+/* Keep hover and pressed feedback independent of layout. */
 @media (hover: hover) {
   :where(button, [role="button"], a[href], .gos-assistant-save-link, .gos-uwp-check-row,
     .gos-w32-check-row, .gos-taskmgr-perf-item, .gos-edit-file-item, .gos-cp-dialog-item,
@@ -18,7 +18,7 @@
   filter: brightness(.86);
 }
 :where(button, [role="button"], a[href], select):focus-visible { outline: 1px solid #98d4ff; outline-offset: -2px; }
-button:disabled { cursor: default; opacity: .55; }
+button:disabled { cursor: var(--cursor-default); opacity: .55; }
 
 /* Firefox uses the standard scrollbar properties. Chromium and WebKit also
    expose the draggable thumb so that it can react to hover and press. */
@@ -44,11 +44,11 @@ button:disabled { cursor: default; opacity: .55; }
 /* Native customizable selects retain typeahead and accessible keyboard controls. */
 @supports (appearance: base-select) {
   select, select::picker(select) { appearance: base-select; }
-  select:not([multiple]) { align-items: center; gap: 16px; min-width: 0; }
-  select::picker-icon { content: '⌄'; color: #ddd; line-height: 1; transform: translateY(-2px); }
+  select:not([multiple]) { align-items: center; gap: 12px; min-width: 0; }
+  select::picker-icon { content: '\25BE'; color: #ddd; font-size: 11px; line-height: 1; }
   select:open { border-color: var(--accent) !important; }
   select::picker(select) {
-    margin: 2px 0;
+    margin: 2px 0 0 0;
     padding: 4px 0;
     border: 1px solid #505157;
     background: #26272a;
@@ -63,8 +63,8 @@ button:disabled { cursor: default; opacity: .55; }
     transition: opacity 140ms ease-out, display 140ms allow-discrete, overlay 140ms allow-discrete;
   }
   select:open::picker(select) { opacity: 1; transition: none; }
-  option { padding: 7px 14px; gap: 8px; cursor: default; }
-  option::checkmark { content: none; }
+  option { padding: 7px 12px 7px 10px; gap: 0; cursor: var(--cursor-default); }
+  option::checkmark { display: none; content: none; }
   option:checked { background: #0078d74d; box-shadow: inset 3px 0 var(--accent); }
   option:hover, option:focus-visible { background-color: #ffffff21; outline: none; }
 }

@@ -10,7 +10,7 @@ class ProcessManager {
     if (!app) {
       sysLog.error(`ProcessManager: App "${appId}" not found.`);
       return windowStore.openWindow({
-        appId, title: 'App unavailable', icon: 'ri-apps-2-line', width: 440, height: 320,
+        appId, title: 'App unavailable', icon: 'hgi-stroke hgi-grid-view', width: 440, height: 320,
       });
     }
     return windowStore.openWindow({

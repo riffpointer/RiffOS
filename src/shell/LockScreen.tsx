@@ -33,7 +33,7 @@ export function LockScreen() {
           placeItems: 'center',
           color: '#64748b',
           fontSize: '13px',
-          cursor: 'pointer',
+          cursor: 'var(--cursor-pointer)',
         }}
         onClick={() => windowStore.setPartial({ sleeping: false })}
       >
@@ -98,7 +98,7 @@ export function LockScreen() {
       </div>
 
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px', opacity: 0.85 }}>
-        <i class="ri-arrow-up-s-line" style={{ fontSize: '24px' }} />
+        <i class="hgi-stroke hgi-arrow-up-01" style={{ fontSize: '24px' }} />
         <span style={{ fontSize: '13px' }}>Press any key, click, or swipe up to unlock</span>
       </div>
     </div>
