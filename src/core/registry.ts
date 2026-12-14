@@ -13,7 +13,7 @@ const DEFAULT_REGISTRY: RegistryTree = {
         LockScreenWallpaper: '',
         ShowSplash: false,
         Theme: 'dark',
-        AccentColor: '#3b82f6',
+        AccentColor: '#0078d7',
       },
       System: {
         RestoreSession: true,

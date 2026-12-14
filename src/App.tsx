@@ -28,7 +28,7 @@ function bootSystem() {
   if (theme === 'system') document.documentElement.removeAttribute('data-theme');
   else document.documentElement.setAttribute('data-theme', theme);
 
-  const accent = registry.get<string>('Software.GlitterOS.Personalization.AccentColor', '#3b82f6');
+  const accent = registry.get<string>('Software.GlitterOS.Personalization.AccentColor', '#0078d7');
   document.documentElement.style.setProperty('--accent', accent);
 
   const restore = registry.get<boolean>('Software.GlitterOS.System.RestoreSession', true);

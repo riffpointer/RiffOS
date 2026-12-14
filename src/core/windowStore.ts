@@ -224,7 +224,7 @@ class WindowStore {
         x: 0,
         y: 36,
         width: vw,
-        height: vh - 36 - 48,
+        height: vh - 36 - 40,
         maximized: true,
         snap: 'max',
       };
@@ -252,7 +252,7 @@ class WindowStore {
         x: side === 'left' ? 0 : Math.floor(vw / 2),
         y: 36,
         width: Math.floor(vw / 2),
-        height: vh - 36 - 48,
+        height: vh - 36 - 40,
         maximized: false,
         snap: side,
       };

@@ -128,18 +128,18 @@ export function Window({ win, isActive }: WindowProps) {
 
   const snapStyle =
     snapPreview === 'max'
-      ? { left: '0px', top: '36px', width: '100vw', height: 'calc(100vh - 84px)' }
+      ? { left: '0px', top: '36px', width: '100vw', height: 'calc(100vh - 76px)' }
       : snapPreview === 'left'
-      ? { left: '0px', top: '36px', width: '50vw', height: 'calc(100vh - 84px)' }
+      ? { left: '0px', top: '36px', width: '50vw', height: 'calc(100vh - 76px)' }
       : snapPreview === 'right'
-      ? { left: '50vw', top: '36px', width: '50vw', height: 'calc(100vh - 84px)' }
+      ? { left: '50vw', top: '36px', width: '50vw', height: 'calc(100vh - 76px)' }
       : null;
 
   return (
     <>
       {snapStyle && <div class="os-snap-preview" style={snapStyle} />}
       <div
-        class={`os-window ${win.minimized ? 'minimized' : ''} ${win.maximized ? 'maximized' : ''} ${
+        class={`os-window ${isActive ? 'active' : ''} ${win.minimized ? 'minimized' : ''} ${win.maximized ? 'maximized' : ''} ${
           win.snap !== 'none' ? 'snapped' : ''
         }`}
         style={{
@@ -148,7 +148,6 @@ export function Window({ win, isActive }: WindowProps) {
           width: `${win.width}px`,
           height: `${win.height}px`,
           zIndex: win.zIndex,
-          outline: isActive ? '1px solid var(--accent-soft)' : undefined,
         }}
         onPointerDown={() => {
           if (!isActive) windowStore.focusWindow(win.id);
