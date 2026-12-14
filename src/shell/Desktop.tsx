@@ -4,12 +4,25 @@ import { fs } from '../core/fileSystem';
 import { processManager } from '../core/processManager';
 import { wallpaperUrl, windowStore, useWindowStore } from '../core/windowStore';
 
+type IconSize = 'large' | 'medium' | 'small';
+
+const ICON_SIZE_METRICS: Record<IconSize, { cellW: string; cellH: string; fontSize: string }> = {
+  large: { cellW: '96px', cellH: '102px', fontSize: '2.35rem' },
+  medium: { cellW: '82px', cellH: '88px', fontSize: '1.85rem' },
+  small: { cellW: '72px', cellH: '74px', fontSize: '1.35rem' },
+};
+
 export function Desktop() {
   const state = useWindowStore();
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
   const [marquee, setMarquee] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
   const [sortByName, setSortByName] = useState<boolean | null>(null);
-  const [iconSize, setIconSize] = useState<'normal' | 'large'>('normal');
+  const [iconSize, setIconSize] = useState<IconSize>('medium');
+  const [autoArrange, setAutoArrange] = useState(true);
+  const [alignToGrid, setAlignToGrid] = useState(true);
+  const [showDesktopIcons, setShowDesktopIcons] = useState(true);
+  const [viewSubmenuOpen, setViewSubmenuOpen] = useState(false);
+  const [submenuFlipLeft, setSubmenuFlipLeft] = useState(false);
   const [, setRefreshTick] = useState(0);
   const ctxPopRef = useRef<HTMLDivElement>(null);
   const [ctxAppId, setCtxAppId] = useState<string | null>(null);
@@ -65,19 +78,23 @@ export function Desktop() {
     e.preventDefault();
     e.stopPropagation();
     setCtxAppId(appId);
+    setViewSubmenuOpen(false);
     const pop = ctxPopRef.current;
     if (!pop) return;
-    pop.style.left = `${Math.min(e.clientX, window.innerWidth - 220)}px`;
+    const left = Math.min(e.clientX, window.innerWidth - 220);
+    setSubmenuFlipLeft(left + 200 + 210 > window.innerWidth);
+    pop.style.left = `${left}px`;
     pop.style.top = `${Math.min(e.clientY, window.innerHeight - 260)}px`;
     if (!pop.matches(':popover-open')) pop.showPopover();
   };
 
   const closeCtx = () => {
+    setViewSubmenuOpen(false);
     if (ctxPopRef.current?.matches(':popover-open')) ctxPopRef.current.hidePopover();
   };
 
   const onDesktopKeyDown = (e: KeyboardEvent) => {
-    if (desktopApps.length === 0) return;
+    if (!showDesktopIcons || desktopApps.length === 0) return;
     const ids = desktopApps.map((a) => a.id);
     const currentId = [...selected][0];
     const idx = currentId ? ids.indexOf(currentId) : -1;
@@ -120,47 +137,53 @@ export function Desktop() {
       <main
         class="os-desktop"
         tabIndex={0}
+        style={
+          {
+            '--desktop-cell-w': ICON_SIZE_METRICS[iconSize].cellW,
+            '--desktop-cell-h': ICON_SIZE_METRICS[iconSize].cellH,
+          } as Record<string, string>
+        }
         onKeyDown={onDesktopKeyDown}
         onPointerDown={onDesktopPointerDown}
         onContextMenu={(e) => openContextMenu(e, null)}
       >
-        {desktopApps.map((app) => {
-          const isSel = selected.has(app.id);
-          return (
-            <button
-              key={app.id}
-              type="button"
-              data-appid={app.id}
-              class={`os-desktop-icon ${isSel ? 'selected' : ''}`}
-              style={iconSize === 'large' ? { width: '96px' } : undefined}
-              onClick={(e) => {
-                e.stopPropagation();
-                if (e.ctrlKey || e.metaKey) {
-                  const next = new Set(selected);
-                  if (next.has(app.id)) next.delete(app.id);
-                  else next.add(app.id);
-                  setSelected(next);
-                } else {
-                  setSelected(new Set([app.id]));
-                }
-              }}
-              onDblClick={() => processManager.launchApp(app.id)}
-              onContextMenu={(e) => {
-                if (!selected.has(app.id)) setSelected(new Set([app.id]));
-                openContextMenu(e, app.id);
-              }}
-            >
-              <i
-                class={app.icon.replace(/-line$/, '-fill')}
-                style={{
-                  color: app.color,
-                  fontSize: iconSize === 'large' ? '2.2rem' : '1.85rem',
+        {showDesktopIcons &&
+          desktopApps.map((app) => {
+            const isSel = selected.has(app.id);
+            return (
+              <button
+                key={app.id}
+                type="button"
+                data-appid={app.id}
+                class={`os-desktop-icon ${isSel ? 'selected' : ''}`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  if (e.ctrlKey || e.metaKey) {
+                    const next = new Set(selected);
+                    if (next.has(app.id)) next.delete(app.id);
+                    else next.add(app.id);
+                    setSelected(next);
+                  } else {
+                    setSelected(new Set([app.id]));
+                  }
                 }}
-              />
-              <span>{app.name}</span>
-            </button>
-          );
-        })}
+                onDblClick={() => processManager.launchApp(app.id)}
+                onContextMenu={(e) => {
+                  if (!selected.has(app.id)) setSelected(new Set([app.id]));
+                  openContextMenu(e, app.id);
+                }}
+              >
+                <i
+                  class={app.icon.replace(/-line$/, '-fill')}
+                  style={{
+                    color: app.color,
+                    fontSize: ICON_SIZE_METRICS[iconSize].fontSize,
+                  }}
+                />
+                <span>{app.name}</span>
+              </button>
+            );
+          })}
 
         {marquee && (
           <div
@@ -224,16 +247,94 @@ export function Desktop() {
           </>
         ) : (
           <>
-            <button
-              type="button"
-              class="os-menu-item"
-              onClick={() => {
-                closeCtx();
-                setIconSize(iconSize === 'normal' ? 'large' : 'normal');
-              }}
+            <div
+              class="os-menu-parent"
+              onMouseEnter={() => setViewSubmenuOpen(true)}
+              onMouseLeave={() => setViewSubmenuOpen(false)}
             >
-              <i class="ri-layout-grid-line" /> View: {iconSize === 'normal' ? 'Large Icons' : 'Medium Icons'}
-            </button>
+              <button
+                type="button"
+                class={`os-menu-item ${viewSubmenuOpen ? 'active' : ''}`}
+                aria-haspopup="menu"
+                aria-expanded={viewSubmenuOpen}
+                onClick={() => setViewSubmenuOpen((v) => !v)}
+              >
+                <i class="ri-layout-grid-line" />
+                <span>View</span>
+                <i class="ri-arrow-right-s-line os-menu-arrow" />
+              </button>
+              {viewSubmenuOpen && (
+                <div class={`os-submenu ${submenuFlipLeft ? 'flip-left' : ''}`} role="menu">
+                  {(['large', 'medium', 'small'] as const).map((size) => (
+                    <button
+                      key={size}
+                      type="button"
+                      role="menuitemradio"
+                      aria-checked={iconSize === size}
+                      class="os-menu-item"
+                      onClick={() => {
+                        setIconSize(size);
+                        closeCtx();
+                      }}
+                    >
+                      <span class="os-menu-check-slot">
+                        {iconSize === size && <span class="os-menu-radio-dot" />}
+                      </span>
+                      <span>
+                        {size === 'large' ? 'Large icons' : size === 'medium' ? 'Medium icons' : 'Small icons'}
+                      </span>
+                    </button>
+                  ))}
+                  <div class="os-menu-sep" />
+                  <button
+                    type="button"
+                    role="menuitemcheckbox"
+                    aria-checked={autoArrange}
+                    class="os-menu-item"
+                    onClick={() => {
+                      setAutoArrange((v) => !v);
+                      closeCtx();
+                    }}
+                  >
+                    <span class="os-menu-check-slot">
+                      {autoArrange && <i class="ri-check-line" />}
+                    </span>
+                    <span>Auto arrange icons</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitemcheckbox"
+                    aria-checked={alignToGrid}
+                    class="os-menu-item"
+                    onClick={() => {
+                      setAlignToGrid((v) => !v);
+                      closeCtx();
+                    }}
+                  >
+                    <span class="os-menu-check-slot">
+                      {alignToGrid && <i class="ri-check-line" />}
+                    </span>
+                    <span>Align icons to grid</span>
+                  </button>
+                  <div class="os-menu-sep" />
+                  <button
+                    type="button"
+                    role="menuitemcheckbox"
+                    aria-checked={showDesktopIcons}
+                    class="os-menu-item"
+                    onClick={() => {
+                      setShowDesktopIcons((v) => !v);
+                      closeCtx();
+                    }}
+                  >
+                    <span class="os-menu-check-slot">
+                      {showDesktopIcons && <i class="ri-check-line" />}
+                    </span>
+                    <span>Show desktop icons</span>
+                  </button>
+                </div>
+              )}
+            </div>
             <button
               type="button"
               class="os-menu-item"

@@ -96,6 +96,7 @@
   box-shadow: var(--shadow-popover);
   color: #eeeeee;
   z-index: 5000;
+  overflow: visible;
 }
 
 .os-popover-menu:is(:popover-open, .\:popover-open) {
@@ -119,7 +120,8 @@
   cursor: pointer;
 }
 
-.os-menu-item:hover {
+.os-menu-item:hover,
+.os-menu-item.active {
   background-color: rgba(255, 255, 255, 0.1);
   color: #ffffff;
 }
@@ -135,6 +137,57 @@
   background: #3d3d3d;
 }
 
+.os-menu-parent {
+  position: relative;
+}
+
+.os-menu-arrow {
+  margin-left: auto;
+  font-size: 1rem;
+  opacity: 0.8;
+}
+
+.os-submenu {
+  position: absolute;
+  top: -5px;
+  left: 100%;
+  min-width: 205px;
+  padding: 4px 0;
+  border: 1px solid #3c3c3c;
+  background-color: #262626;
+  box-shadow: var(--shadow-popover);
+  display: flex;
+  flex-direction: column;
+  z-index: 5010;
+}
+
+.os-submenu.flip-left {
+  left: auto;
+  right: 100%;
+}
+
+.os-submenu .os-menu-item {
+  padding: 7px 14px 7px 10px;
+  gap: 8px;
+}
+
+.os-menu-check-slot {
+  width: 18px;
+  height: 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  font-size: 0.95rem;
+}
+
+.os-menu-radio-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background-color: #ffffff;
+}
+
 /* Desktop */
 .os-desktop {
   position: fixed;
@@ -144,19 +197,20 @@
   bottom: 40px;
   z-index: 1;
   padding: 12px;
-  display: flex;
-  flex-direction: column;
-  flex-wrap: wrap;
-  align-content: flex-start;
-  align-items: flex-start;
-  gap: 10px;
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(auto-fill, var(--desktop-cell-h, 88px));
+  grid-auto-columns: var(--desktop-cell-w, 82px);
+  align-content: start;
+  justify-content: start;
+  gap: 8px;
   touch-action: none;
   outline: none;
 }
 
 .os-desktop-icon {
-  width: 82px;
-  flex: 0 0 auto;
+  width: 100%;
+  height: 100%;
   padding: 8px 4px;
   border-radius: 0;
   border: 1px solid transparent;
@@ -164,6 +218,7 @@
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: flex-start;
   gap: 5px;
   cursor: pointer;
   color: #ffffff;
