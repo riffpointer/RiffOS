@@ -4,9 +4,11 @@ import { windowStore, useWindowStore } from '../core/windowStore';
 export function LockScreen() {
   const state = useWindowStore();
   const [now, setNow] = useState(() => new Date());
+  const [dragY, setDragY] = useState(0);
 
   useEffect(() => {
     if (!state.locked && !state.sleeping) return;
+    setDragY(0);
     const t = setInterval(() => setNow(new Date()), 1000);
     const unlock = () => {
       if (state.sleeping) windowStore.setPartial({ sleeping: false });
@@ -42,13 +44,49 @@ export function LockScreen() {
 
   if (!state.locked) return null;
 
-  const wp = state.lockWallpaper || state.wallpaper || 'res/default.svg';
+  const wp = state.lockWallpaper || state.wallpaper || 'res/wallpaper.svg';
+
+  const onPointerDown = (e: PointerEvent) => {
+    const startY = e.clientY;
+    const target = e.currentTarget as HTMLElement;
+    target.setPointerCapture(e.pointerId);
+    let moved = false;
+
+    const onMove = (ev: PointerEvent) => {
+      const delta = startY - ev.clientY;
+      if (delta > 4) {
+        moved = true;
+        setDragY(delta);
+      }
+    };
+
+    const onUp = (ev: PointerEvent) => {
+      const delta = startY - ev.clientY;
+      target.removeEventListener('pointermove', onMove);
+      target.removeEventListener('pointerup', onUp);
+      target.removeEventListener('pointercancel', onUp);
+      if (!moved || delta > window.innerHeight * 0.22) {
+        windowStore.setPartial({ locked: false });
+      } else {
+        setDragY(0);
+      }
+    };
+
+    target.addEventListener('pointermove', onMove);
+    target.addEventListener('pointerup', onUp);
+    target.addEventListener('pointercancel', onUp);
+  };
 
   return (
     <div
       class="os-lockscreen"
-      style={{ backgroundImage: `url("${wp}")` }}
-      onClick={() => windowStore.setPartial({ locked: false })}
+      style={{
+        backgroundImage: `url("${wp}")`,
+        transform: dragY > 0 ? `translateY(-${dragY}px)` : undefined,
+        transition: dragY > 0 ? 'none' : 'transform 0.3s ease',
+        touchAction: 'none',
+      }}
+      onPointerDown={onPointerDown}
     >
       <div style={{ textAlign: 'center' }}>
         <div style={{ fontSize: '72px', fontWeight: 700, letterSpacing: '-2px', lineHeight: 1 }}>
@@ -61,7 +99,7 @@ export function LockScreen() {
 
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px', opacity: 0.85 }}>
         <i class="ri-arrow-up-s-line" style={{ fontSize: '24px' }} />
-        <span style={{ fontSize: '13px' }}>Click or press any key to unlock RiffOS</span>
+        <span style={{ fontSize: '13px' }}>Press any key, click, or swipe up to unlock</span>
       </div>
     </div>
   );

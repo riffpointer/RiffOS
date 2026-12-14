@@ -19,15 +19,35 @@ export function Toasts() {
         <div key={t.id} class="os-toast">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <strong style={{ fontSize: '13px' }}>{t.title}</strong>
-            <button
-              type="button"
-              style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)' }}
-              onClick={() => notificationService.dismissToast(t.id)}
-            >
-              <i class="ri-close-line" />
-            </button>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <span style={{ fontSize: '11px', color: '#888' }}>
+                {new Date(t.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+              </span>
+              <button
+                type="button"
+                style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#aaa', padding: 0 }}
+                onClick={() => notificationService.dismissToast(t.id)}
+              >
+                <i class="ri-close-line" />
+              </button>
+            </div>
           </div>
-          <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>{t.message}</div>
+          <div style={{ fontSize: '12px', color: '#ccc' }}>{t.message}</div>
+          {t.actions && t.actions.length > 0 && (
+            <div style={{ display: 'flex', gap: '6px', marginTop: '6px', flexWrap: 'wrap' }}>
+              {t.actions.slice(0, 3).map((act, idx) => (
+                <button
+                  key={idx}
+                  type="button"
+                  class="os-btn"
+                  style={{ padding: '2px 8px', fontSize: '11px' }}
+                  onClick={() => act.onClick?.()}
+                >
+                  {act.label}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       ))}
     </div>

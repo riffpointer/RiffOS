@@ -2,22 +2,18 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { processManager } from '../core/processManager';
 import { windowStore, useWindowStore } from '../core/windowStore';
 
-function togglePopoverAnchored(popoverEl: HTMLElement | null, triggerEl: HTMLElement | null) {
+function showAnchoredPopover(popoverEl: HTMLElement | null, triggerEl: HTMLElement | null) {
   if (!popoverEl || !triggerEl) return;
-  if (popoverEl.matches(':popover-open')) {
-    popoverEl.hidePopover();
-    return;
-  }
   const rect = triggerEl.getBoundingClientRect();
-  popoverEl.style.top = `${rect.bottom + 6}px`;
+  popoverEl.style.top = `${rect.bottom + 2}px`;
   if (rect.left > window.innerWidth / 2) {
     popoverEl.style.left = 'auto';
-    popoverEl.style.right = `${Math.max(8, window.innerWidth - rect.right)}px`;
+    popoverEl.style.right = `${Math.max(4, window.innerWidth - rect.right)}px`;
   } else {
     popoverEl.style.right = 'auto';
-    popoverEl.style.left = `${Math.max(8, rect.left)}px`;
+    popoverEl.style.left = `${Math.max(4, rect.left)}px`;
   }
-  popoverEl.showPopover();
+  if (!popoverEl.matches(':popover-open')) popoverEl.showPopover();
 }
 
 export function MenuBar() {
@@ -31,9 +27,22 @@ export function MenuBar() {
   const clkPopRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const interval = state.batterySaver ? 1000 : 250;
-    const timer = setInterval(() => setNow(new Date()), interval);
-    return () => clearInterval(timer);
+    let rafId = 0;
+    let lastSec = -1;
+    const tick = () => {
+      const d = new Date();
+      if (state.batterySaver) {
+        if (d.getSeconds() !== lastSec) {
+          lastSec = d.getSeconds();
+          setNow(d);
+        }
+      } else {
+        setNow(d);
+      }
+      rafId = requestAnimationFrame(tick);
+    };
+    rafId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(rafId);
   }, [state.batterySaver]);
 
   const activeWin = state.windows.find((w) => w.id === state.activeWindowId);
@@ -42,9 +51,16 @@ export function MenuBar() {
   const dateLabel = now.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
   const timeLabel = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
-  const secDeg = now.getSeconds() * 6;
+  const ms = state.batterySaver ? 0 : now.getMilliseconds();
+  const secDeg = (now.getSeconds() + ms / 1000) * 6;
   const minDeg = now.getMinutes() * 6 + now.getSeconds() * 0.1;
   const hrDeg = (now.getHours() % 12) * 30 + now.getMinutes() * 0.5;
+
+  const tzOffsetMin = -now.getTimezoneOffset();
+  const tzSign = tzOffsetMin >= 0 ? '+' : '-';
+  const tzH = String(Math.floor(Math.abs(tzOffsetMin) / 60)).padStart(2, '0');
+  const tzM = String(Math.abs(tzOffsetMin) % 60).padStart(2, '0');
+  const tzString = `${Intl.DateTimeFormat().resolvedOptions().timeZone} (UTC${tzSign}${tzH}:${tzM})`;
 
   const year = calDate.getFullYear();
   const month = calDate.getMonth();
@@ -53,10 +69,29 @@ export function MenuBar() {
   const today = new Date();
   const isCurrentMonth = today.getFullYear() === year && today.getMonth() === month;
 
+  const allRefs = [sysMenuRef, appMenuRef, calPopRef, clkPopRef];
+  const anyOpen = () => allRefs.some((r) => r.current?.matches(':popover-open'));
+
   const closeAllPopovers = () => {
-    [sysMenuRef, appMenuRef, calPopRef, clkPopRef].forEach((r) => {
+    allRefs.forEach((r) => {
       if (r.current?.matches(':popover-open')) r.current.hidePopover();
     });
+  };
+
+  const toggleMenu = (ref: { current: HTMLDivElement | null }, trigger: HTMLElement) => {
+    if (ref.current?.matches(':popover-open')) {
+      ref.current.hidePopover();
+    } else {
+      closeAllPopovers();
+      showAnchoredPopover(ref.current, trigger);
+    }
+  };
+
+  const hoverMenu = (ref: { current: HTMLDivElement | null }, trigger: HTMLElement) => {
+    if (anyOpen() && !ref.current?.matches(':popover-open')) {
+      closeAllPopovers();
+      showAnchoredPopover(ref.current, trigger);
+    }
   };
 
   return (
@@ -65,8 +100,9 @@ export function MenuBar() {
         <button
           type="button"
           class="os-mbar-btn"
-          title="RiffOS Menu"
-          onClick={(e) => togglePopoverAnchored(sysMenuRef.current, e.currentTarget)}
+          title="System Menu"
+          onClick={(e) => toggleMenu(sysMenuRef, e.currentTarget)}
+          onMouseEnter={(e) => hoverMenu(sysMenuRef, e.currentTarget)}
         >
           <i class="ri-sparkling-fill" style={{ color: 'var(--accent)', fontSize: '15px' }} />
           <strong>RiffOS</strong>
@@ -123,14 +159,14 @@ export function MenuBar() {
               windowStore.setPartial({ locked: true });
             }}
           >
-            <i class="ri-lock-line" /> Lock Screen
+            <i class="ri-lock-line" /> Lock
           </button>
           <button
             type="button"
             class="os-menu-item"
             onClick={async () => {
               closeAllPopovers();
-              const res = await windowStore.messageBox('Restart', 'Restart RiffOS now?', {
+              const res = await windowStore.messageBox('Restart', 'Are you sure you want to restart RiffOS?', {
                 buttons: 'yesno',
                 icon: 'ri-restart-line',
               });
@@ -149,20 +185,21 @@ export function MenuBar() {
                 icon: 'ri-shut-down-line',
               });
               if (res === 'yes') {
-                document.body.style.transition = 'opacity 0.8s';
+                document.body.style.transition = 'opacity 1.5s';
                 document.body.style.opacity = '0';
-                setTimeout(() => location.reload(), 1000);
+                setTimeout(() => location.reload(), 1800);
               }
             }}
           >
-            <i class="ri-shut-down-line" /> Power Off
+            <i class="ri-shut-down-line" /> Power off...
           </button>
         </div>
 
         <button
           type="button"
           class="os-mbar-btn"
-          onClick={(e) => togglePopoverAnchored(appMenuRef.current, e.currentTarget)}
+          onClick={(e) => toggleMenu(appMenuRef, e.currentTarget)}
+          onMouseEnter={(e) => hoverMenu(appMenuRef, e.currentTarget)}
         >
           <span>{activeName}</span>
         </button>
@@ -182,13 +219,24 @@ export function MenuBar() {
               </button>
               <button
                 type="button"
+                class="os-menu-item"
+                onClick={() => {
+                  closeAllPopovers();
+                  windowStore.toggleMaximize(activeWin.id);
+                }}
+              >
+                <i class="ri-checkbox-blank-line" /> {activeWin.maximized ? 'Restore' : 'Maximize'}
+              </button>
+              <div class="os-menu-sep" />
+              <button
+                type="button"
                 class="os-menu-item danger"
                 onClick={() => {
                   closeAllPopovers();
                   windowStore.closeWindow(activeWin.id);
                 }}
               >
-                <i class="ri-close-line" /> Close {activeWin.title}
+                <i class="ri-close-line" /> Quit {activeWin.title}
               </button>
             </>
           ) : (
@@ -197,7 +245,7 @@ export function MenuBar() {
               class="os-menu-item"
               onClick={() => {
                 closeAllPopovers();
-                processManager.launchApp('controlpanel');
+                processManager.launchApp('controlpanel', { section: 'background' });
               }}
             >
               <i class="ri-palette-line" /> Personalize Desktop
@@ -210,7 +258,9 @@ export function MenuBar() {
         <button
           type="button"
           class="os-mbar-btn"
-          onClick={(e) => togglePopoverAnchored(calPopRef.current, e.currentTarget)}
+          title="Calendar"
+          onClick={(e) => toggleMenu(calPopRef, e.currentTarget)}
+          onMouseEnter={(e) => hoverMenu(calPopRef, e.currentTarget)}
         >
           <span>{dateLabel}</span>
         </button>
@@ -257,7 +307,6 @@ export function MenuBar() {
                   key={day}
                   style={{
                     padding: '4px 0',
-                    borderRadius: '6px',
                     background: isToday ? 'var(--accent)' : undefined,
                     color: isToday ? '#fff' : undefined,
                     fontWeight: isToday ? 700 : undefined,
@@ -273,7 +322,9 @@ export function MenuBar() {
         <button
           type="button"
           class="os-mbar-btn"
-          onClick={(e) => togglePopoverAnchored(clkPopRef.current, e.currentTarget)}
+          title="Clock"
+          onClick={(e) => toggleMenu(clkPopRef, e.currentTarget)}
+          onMouseEnter={(e) => hoverMenu(clkPopRef, e.currentTarget)}
         >
           <span>{timeLabel}</span>
         </button>
@@ -281,27 +332,40 @@ export function MenuBar() {
         <div
           ref={clkPopRef}
           class="os-popover-menu"
-          style={{ width: '210px', padding: '14px', alignItems: 'center' }}
+          style={{ width: '220px', padding: '14px', alignItems: 'center' }}
           {...({ popover: 'auto' } as Record<string, unknown>)}
         >
-          <svg viewBox="0 0 100 100" width="120" height="120">
-            <circle cx="50" cy="50" r="45" fill="none" stroke="var(--border-color)" stroke-width="2.5" />
-            <line x1="50" y1="50" x2="50" y2="26" stroke="currentColor" stroke-width="3" stroke-linecap="round" transform={`rotate(${hrDeg} 50 50)`} />
-            <line x1="50" y1="50" x2="50" y2="16" stroke="currentColor" stroke-width="2" stroke-linecap="round" transform={`rotate(${minDeg} 50 50)`} />
-            <line x1="50" y1="50" x2="50" y2="12" stroke="var(--accent)" stroke-width="1.2" stroke-linecap="round" transform={`rotate(${secDeg} 50 50)`} />
+          <svg viewBox="0 0 100 100" width="130" height="130">
+            <circle cx="50" cy="50" r="45" fill="none" stroke="var(--border-color)" stroke-width="2" />
+            {Array.from({ length: 12 }).map((_, i) => (
+              <line
+                key={i}
+                x1="50"
+                y1="9"
+                x2="50"
+                y2="14"
+                stroke="#888"
+                stroke-width="1.5"
+                transform={`rotate(${i * 30} 50 50)`}
+              />
+            ))}
+            <line x1="50" y1="50" x2="50" y2="27" stroke="currentColor" stroke-width="3" stroke-linecap="round" transform={`rotate(${hrDeg} 50 50)`} />
+            <line x1="50" y1="50" x2="50" y2="17" stroke="currentColor" stroke-width="2" stroke-linecap="round" transform={`rotate(${minDeg} 50 50)`} />
+            <line x1="50" y1="50" x2="50" y2="13" stroke="var(--accent)" stroke-width="1.2" stroke-linecap="round" transform={`rotate(${secDeg} 50 50)`} />
             <circle cx="50" cy="50" r="2.5" fill="var(--accent)" />
           </svg>
-          <div style={{ fontSize: '18px', fontWeight: 700, marginTop: '8px' }}>
+          <div style={{ fontSize: '17px', fontWeight: 700, marginTop: '8px' }}>
             {now.toLocaleTimeString()}
           </div>
-          <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
-            {Intl.DateTimeFormat().resolvedOptions().timeZone}
+          <div style={{ fontSize: '11px', color: 'var(--text-muted)', textAlign: 'center', marginTop: '2px' }}>
+            {tzString}
           </div>
         </div>
 
         <button
           type="button"
           class="os-mbar-btn"
+          style={state.actionCentreOpen ? { background: 'rgba(255, 255, 255, 0.14)', color: '#fff' } : undefined}
           title="Action Centre"
           onClick={() => windowStore.setPartial({ actionCentreOpen: !state.actionCentreOpen })}
         >

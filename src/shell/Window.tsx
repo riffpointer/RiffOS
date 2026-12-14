@@ -1,5 +1,5 @@
 import { Suspense, lazy } from 'preact/compat';
-import { useMemo, useRef, useState } from 'preact/hooks';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { appRegistry } from '../core/appRegistry';
 import { registry } from '../core/registry';
 import { windowStore, type SnapSide, type WindowInstance } from '../core/windowStore';
@@ -11,6 +11,10 @@ interface WindowProps {
 
 export function Window({ win, isActive }: WindowProps) {
   const [snapPreview, setSnapPreview] = useState<SnapSide>('none');
+  const [showSplash, setShowSplash] = useState(() =>
+    registry.get('Software.GlitterOS.Personalization.ShowSplash', false)
+  );
+  const sysPopRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<{
     startX: number;
     startY: number;
@@ -26,7 +30,26 @@ export function Window({ win, isActive }: WindowProps) {
     return lazy(appDef.loader);
   }, [win.appId]);
 
+  useEffect(() => {
+    if (!showSplash) return;
+    const t = setTimeout(() => setShowSplash(false), 600);
+    return () => clearTimeout(t);
+  }, [showSplash]);
+
+  const openSysMenu = (x: number, y: number) => {
+    const pop = sysPopRef.current;
+    if (!pop) return;
+    pop.style.left = `${Math.min(x, window.innerWidth - 200)}px`;
+    pop.style.top = `${Math.min(y, window.innerHeight - 160)}px`;
+    if (!pop.matches(':popover-open')) pop.showPopover();
+  };
+
+  const closeSysMenu = () => {
+    if (sysPopRef.current?.matches(':popover-open')) sysPopRef.current.hidePopover();
+  };
+
   const onTitlePointerDown = (e: PointerEvent) => {
+    if (e.button === 2) return;
     if ((e.target as HTMLElement).closest('button')) return;
     windowStore.focusWindow(win.id);
     if (window.innerWidth <= 720) return;
@@ -63,7 +86,9 @@ export function Window({ win, isActive }: WindowProps) {
       origH: win.height,
     };
 
-    const snappingEnabled = registry.get('Software.GlitterOS.WindowManager.WindowSnapping', true);
+    const snappingEnabled =
+      registry.get('Software.GlitterOS.System.WindowSnapping', true) &&
+      registry.get('Software.GlitterOS.WindowManager.WindowSnapping', true);
     let currentSnap: SnapSide = 'none';
 
     const onMove = (ev: PointerEvent) => {
@@ -157,9 +182,24 @@ export function Window({ win, isActive }: WindowProps) {
           class="os-window-titlebar"
           onPointerDown={onTitlePointerDown}
           onDblClick={() => windowStore.toggleMaximize(win.id)}
+          onContextMenu={(e) => {
+            e.preventDefault();
+            openSysMenu(e.clientX, e.clientY);
+          }}
         >
           <div class="os-window-title">
-            <i class={win.icon} style={{ color: appDef?.color }} />
+            <button
+              type="button"
+              style={{ background: 'none', border: 'none', padding: '0 4px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center' }}
+              title="Window Menu"
+              onClick={(e) => {
+                e.stopPropagation();
+                const r = e.currentTarget.getBoundingClientRect();
+                openSysMenu(r.left, r.bottom + 2);
+              }}
+            >
+              <i class={win.icon} style={{ color: appDef?.color }} />
+            </button>
             <span>{win.title}</span>
           </div>
           <div class="os-window-controls">
@@ -190,7 +230,22 @@ export function Window({ win, isActive }: WindowProps) {
           </div>
         </div>
 
-        <div class="os-window-body">
+        <div class="os-window-body" style={{ position: 'relative' }}>
+          {showSplash && (
+            <div
+              style={{
+                position: 'absolute',
+                inset: 0,
+                zIndex: 20,
+                background: appDef?.color || 'var(--accent)',
+                display: 'grid',
+                placeItems: 'center',
+                color: '#fff',
+              }}
+            >
+              <i class={win.icon} style={{ fontSize: '48px' }} />
+            </div>
+          )}
           {LazyApp ? (
             <Suspense
               fallback={
@@ -209,6 +264,51 @@ export function Window({ win, isActive }: WindowProps) {
         <div class="os-resize-r" onPointerDown={startResize('r')} />
         <div class="os-resize-b" onPointerDown={startResize('b')} />
         <div class="os-resize-rb" onPointerDown={startResize('rb')} />
+      </div>
+
+      <div ref={sysPopRef} class="os-popover-menu" {...({ popover: 'auto' } as Record<string, unknown>)}>
+        <button
+          type="button"
+          class="os-menu-item"
+          onClick={() => {
+            closeSysMenu();
+            if (win.maximized || win.snap !== 'none') windowStore.toggleMaximize(win.id);
+            else windowStore.focusWindow(win.id);
+          }}
+        >
+          <i class="ri-window-line" /> Restore
+        </button>
+        <button
+          type="button"
+          class="os-menu-item"
+          onClick={() => {
+            closeSysMenu();
+            windowStore.minimizeWindow(win.id);
+          }}
+        >
+          <i class="ri-subtract-line" /> Minimize
+        </button>
+        <button
+          type="button"
+          class="os-menu-item"
+          onClick={() => {
+            closeSysMenu();
+            windowStore.toggleMaximize(win.id);
+          }}
+        >
+          <i class="ri-checkbox-blank-line" /> Maximize
+        </button>
+        <div class="os-menu-sep" />
+        <button
+          type="button"
+          class="os-menu-item danger"
+          onClick={() => {
+            closeSysMenu();
+            windowStore.closeWindow(win.id);
+          }}
+        >
+          <i class="ri-close-line" /> Close (Alt+F4)
+        </button>
       </div>
     </>
   );

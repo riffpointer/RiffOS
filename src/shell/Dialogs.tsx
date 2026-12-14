@@ -146,6 +146,8 @@ function FilePickerDialog() {
   const ref = useRef<HTMLDialogElement>(null);
   const [dir, setDir] = useState('C:\\Users\\User\\Documents');
   const [fileName, setFileName] = useState('');
+  const [extFilter, setExtFilter] = useState('all');
+  const [, setTick] = useState(0);
 
   useEffect(() => {
     const dlg = ref.current;
@@ -162,17 +164,30 @@ function FilePickerDialog() {
   if (!fileDialog) return <dialog ref={ref} class="os-dialog" />;
 
   const listing = fs.ls(dir);
-  const items = listing.ok && listing.items ? listing.items : [];
+  const allItems = listing.ok && listing.items ? listing.items : [];
+  const items = allItems.filter((i) => {
+    if (i.type === 'dir' || extFilter === 'all') return true;
+    return i.name.toLowerCase().endsWith(extFilter);
+  });
+
   const quickAccess = registry.get<string[]>('Software.GlitterOS.Explorer.QuickAccess', [
     'C:\\Users\\User\\Desktop',
     'C:\\Users\\User\\Documents',
     'C:\\Users\\User\\Downloads',
   ]);
 
-  const confirm = () => {
+  const confirm = async () => {
     if (!fileName.trim()) return;
     const base = dir.endsWith('\\') ? dir : `${dir}\\`;
     const full = fileName.includes('\\') ? fs.normalizePath(fileName) : `${base}${fileName.trim()}`;
+    if (fileDialog.mode === 'save' && fs.exists(full)) {
+      const ok = await windowStore.messageBox(
+        'Confirm Save As',
+        `${VirtualFileSystem.baseName(full)} already exists.\nDo you want to replace it?`,
+        { buttons: 'yesno', icon: 'ri-alert-line' }
+      );
+      if (ok !== 'yes') return;
+    }
     fileDialog.resolve(full);
   };
 
@@ -180,14 +195,22 @@ function FilePickerDialog() {
     <dialog
       ref={ref}
       class="os-dialog"
-      style={{ width: '680px', height: '460px' }}
+      style={{ width: '720px', height: '480px' }}
       aria-labelledby="fd-title"
       onCancel={(e) => {
         e.preventDefault();
         fileDialog.resolve(null);
       }}
     >
-      <div class="app-shell" style={{ height: '460px' }}>
+      <div
+        class="app-shell"
+        style={{ height: '480px' }}
+        onKeyDown={(e) => {
+          if (e.key === 'Backspace' && !(e.target instanceof HTMLInputElement)) {
+            setDir(VirtualFileSystem.parentDir(dir));
+          }
+        }}
+      >
         <div class="app-toolbar" style={{ justifyContent: 'space-between' }}>
           <h1 id="fd-title" style={{ margin: 0, fontSize: '14px' }}>
             {fileDialog.title || (fileDialog.mode === 'save' ? 'Save File' : 'Open File')}
@@ -197,6 +220,7 @@ function FilePickerDialog() {
               type="button"
               class="os-btn"
               style={{ padding: '4px 8px' }}
+              title="Up"
               onClick={() => setDir(VirtualFileSystem.parentDir(dir))}
             >
               <i class="ri-arrow-up-line" />
@@ -212,11 +236,26 @@ function FilePickerDialog() {
                 }
               }}
             />
+            <button
+              type="button"
+              class="os-btn"
+              title="New Folder"
+              onClick={async () => {
+                const name = await windowStore.inputDialog('New Folder', 'Folder name:', 'New Folder');
+                if (name) {
+                  const base = dir.endsWith('\\') ? dir : `${dir}\\`;
+                  fs.mkdir(`${base}${name}`, true);
+                  setTick((t) => t + 1);
+                }
+              }}
+            >
+              <i class="ri-folder-add-line" />
+            </button>
           </div>
         </div>
 
         <div class="app-split">
-          <div class="app-sidebar" style={{ width: '165px' }}>
+          <div class="app-sidebar" style={{ width: '175px' }}>
             {quickAccess.map((qa) => (
               <button
                 key={qa}
@@ -228,6 +267,19 @@ function FilePickerDialog() {
                 <span>{VirtualFileSystem.baseName(qa)}</span>
               </button>
             ))}
+            <div class="os-menu-sep" />
+            <button type="button" class="app-sidebar-item" onClick={() => setDir('C:\\Users\\User')}>
+              <i class="ri-user-3-fill" style={{ color: 'var(--accent)' }} />
+              <span>User</span>
+            </button>
+            <button type="button" class="app-sidebar-item" onClick={() => setDir('C:\\')}>
+              <i class="ri-hard-drive-2-fill" style={{ color: 'var(--accent)' }} />
+              <span>Local Disk (C:)</span>
+            </button>
+            <button type="button" class="app-sidebar-item" onClick={() => setDir('C:\\Recycle Bin')}>
+              <i class="ri-delete-bin-fill" style={{ color: '#94a3b8' }} />
+              <span>Recycle Bin</span>
+            </button>
           </div>
           <div class="app-main" style={{ padding: '8px' }}>
             <table class="os-table">
@@ -275,19 +327,51 @@ function FilePickerDialog() {
             value={fileName}
             onInput={(e) => setFileName((e.target as HTMLInputElement).value)}
             onKeyDown={(e) => {
-              if (e.key === 'Enter') confirm();
+              if (e.key === 'Enter') void confirm();
             }}
           />
+          <select
+            class="os-input"
+            style={{ width: 'auto' }}
+            value={extFilter}
+            onChange={(e) => setExtFilter((e.target as HTMLSelectElement).value)}
+          >
+            <option value="all">All Files (*.*)</option>
+            <option value=".txt">Text Documents (*.txt)</option>
+            <option value=".smc">SMC Scripts (*.smc)</option>
+            <option value=".md">Markdown (*.md)</option>
+          </select>
           <button type="button" class="os-btn" onClick={() => fileDialog.resolve(null)}>
             Cancel
           </button>
-          <button type="button" class="os-btn primary" onClick={confirm}>
+          <button type="button" class="os-btn primary" onClick={() => void confirm()}>
             {fileDialog.mode === 'save' ? 'Save' : 'Open'}
           </button>
         </div>
       </div>
     </dialog>
   );
+}
+
+function getFolderStats(dirPath: string): { files: number; folders: number; bytes: number } {
+  const res = fs.ls(dirPath);
+  if (!res.ok || !res.items) return { files: 0, folders: 0, bytes: 0 };
+  let files = 0;
+  let folders = 0;
+  let bytes = 0;
+  for (const item of res.items) {
+    if (item.type === 'dir') {
+      folders++;
+      const sub = getFolderStats(item.path);
+      files += sub.files;
+      folders += sub.folders;
+      bytes += sub.bytes;
+    } else {
+      files++;
+      bytes += item.size;
+    }
+  }
+  return { files, folders, bytes };
 }
 
 function PropertiesModal() {
@@ -304,12 +388,13 @@ function PropertiesModal() {
   if (!propertiesDialog) return <dialog ref={ref} class="os-dialog" />;
 
   const stat = fs.stat(propertiesDialog.path);
+  const folderStats = stat?.type === 'dir' ? getFolderStats(stat.path) : null;
 
   return (
     <dialog
       ref={ref}
       class="os-dialog"
-      style={{ width: '380px' }}
+      style={{ width: '400px' }}
       aria-labelledby="prop-title"
       onCancel={(e) => {
         e.preventDefault();
@@ -321,9 +406,16 @@ function PropertiesModal() {
         {stat ? (
           <>
             <div><strong>Name:</strong> {stat.name}</div>
-            <div><strong>Path:</strong> {stat.path}</div>
-            <div><strong>Type:</strong> {stat.type === 'dir' ? 'Folder' : 'File'}</div>
-            <div><strong>Size:</strong> {stat.type === 'dir' ? `${stat.size} items` : `${stat.size} bytes`}</div>
+            <div><strong>Location:</strong> {VirtualFileSystem.parentDir(stat.path)}</div>
+            <div><strong>Type:</strong> {stat.type === 'dir' ? 'File folder' : 'File'}</div>
+            <div>
+              <strong>Size:</strong>{' '}
+              {folderStats ? `${folderStats.bytes} bytes` : `${stat.size} bytes`}
+            </div>
+            {folderStats && (
+              <div><strong>Contains:</strong> {folderStats.files} Files, {folderStats.folders} Folders</div>
+            )}
+            <div><strong>Created:</strong> {new Date(stat.createdAt).toLocaleString()}</div>
             <div><strong>Modified:</strong> {new Date(stat.updatedAt).toLocaleString()}</div>
           </>
         ) : (
@@ -331,7 +423,7 @@ function PropertiesModal() {
         )}
         <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '8px' }}>
           <button type="button" class="os-btn primary" autofocus onClick={() => windowStore.closeProperties()}>
-            Close
+            OK
           </button>
         </div>
       </div>
@@ -399,6 +491,7 @@ function OpenWithModal() {
 
 function AboutModal({ open }: { open: boolean }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const [tab, setTab] = useState<'about' | 'smc'>('about');
 
   useEffect(() => {
     const dlg = ref.current;
@@ -413,23 +506,18 @@ function AboutModal({ open }: { open: boolean }) {
     <dialog
       ref={ref}
       class="os-dialog"
-      style={{ width: '620px', maxHeight: '80vh' }}
+      style={{ width: '640px', maxHeight: '82vh' }}
       aria-labelledby="about-title"
       onCancel={(e) => {
         e.preventDefault();
         windowStore.setPartial({ aboutOpen: false });
       }}
     >
-      <div style={{ padding: '20px 24px', display: 'flex', flexDirection: 'column', gap: '12px', maxHeight: '80vh' }}>
+      <div style={{ padding: '18px 22px', display: 'flex', flexDirection: 'column', gap: '12px', maxHeight: '82vh' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
             <i class="ri-sparkling-fill" style={{ fontSize: '26px', color: 'var(--accent)' }} />
-            <div>
-              <h1 id="about-title" style={{ margin: 0, fontSize: '18px' }}>RiffOS 2.0</h1>
-              <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
-                Lightweight Preact + TypeScript Desktop Simulator with SMC Engine
-              </div>
-            </div>
+            <h1 id="about-title" style={{ margin: 0, fontSize: '18px' }}>About RiffOS</h1>
           </div>
           <button
             type="button"
@@ -441,18 +529,42 @@ function AboutModal({ open }: { open: boolean }) {
           </button>
         </div>
 
-        <div
-          class="md-body"
-          style={{
-            flex: 1,
-            overflowY: 'auto',
-            padding: '12px',
-            borderRadius: 'var(--radius-md)',
-            background: 'var(--bg-subtle)',
-            fontSize: '13px',
-          }}
-          dangerouslySetInnerHTML={{ __html: renderMarkdown(smcIntroMd) }}
-        />
+        <div style={{ display: 'flex', gap: '6px', borderBottom: '1px solid var(--border-color)', paddingBottom: '8px' }}>
+          <button type="button" class={`os-btn ${tab === 'about' ? 'primary' : ''}`} onClick={() => setTab('about')}>
+            About
+          </button>
+          <button type="button" class={`os-btn ${tab === 'smc' ? 'primary' : ''}`} onClick={() => setTab('smc')}>
+            SMC Docs
+          </button>
+        </div>
+
+        {tab === 'about' ? (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '13px', overflowY: 'auto' }}>
+            <div><strong>RiffOS 2.0</strong> — Web-based Windows 10 inspired desktop simulator.</div>
+            <div><strong>Engine:</strong> Preact + TypeScript + Vite + SMC Script Engine</div>
+            <div>
+              <strong>Repository:</strong>{' '}
+              <a href="https://github.com/riffpointer/RiffOS" target="_blank" rel="noopener noreferrer" style={{ color: 'var(--accent)' }}>
+                github.com/riffpointer/RiffOS
+              </a>
+            </div>
+            <div style={{ color: 'var(--text-muted)', fontSize: '12px' }}>
+              Licensed under GPL-3.0. Uses Remix Icons and the Scriptable Macro Commands (SMC) interpreter & C transpiler.
+            </div>
+          </div>
+        ) : (
+          <div
+            class="md-body"
+            style={{
+              flex: 1,
+              overflowY: 'auto',
+              padding: '12px',
+              background: 'var(--bg-subtle)',
+              fontSize: '13px',
+            }}
+            dangerouslySetInnerHTML={{ __html: renderMarkdown(smcIntroMd) }}
+          />
+        )}
       </div>
     </dialog>
   );

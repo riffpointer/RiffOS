@@ -4,28 +4,39 @@ import { processManager } from '../core/processManager';
 import { registry } from '../core/registry';
 import { windowStore, useWindowStore } from '../core/windowStore';
 
-type Section = 'background' | 'appearance' | 'windows' | 'apps' | 'system';
+type Section = 'background' | 'appearance' | 'windows' | 'apps' | 'system' | 'privacy';
 
 const STOCK_WALLPAPERS = [
-  { name: 'RiffOS Default', url: 'res/default.svg' },
-  { name: 'Midnight Mesh', url: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=1600&q=80' },
-  { name: 'Aurora Peaks', url: 'https://images.unsplash.com/photo-1531366936337-7c912a4589a7?w=1600&q=80' },
-  { name: 'Deep Ocean', url: 'https://images.unsplash.com/photo-1518837695005-2083093ee35b?w=1600&q=80' },
+  { name: 'RiffOS Default', url: 'res/wallpaper.svg' },
+  { name: 'Mountain Lake', url: 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=1600&q=80' },
+  { name: 'Starry Night', url: 'https://images.unsplash.com/photo-1519681393784-d120267933ba?w=1600&q=80' },
+  { name: 'Cyberpunk City', url: 'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=1600&q=80' },
+  { name: 'Abstract Flow', url: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=1600&q=80' },
+  { name: 'Foggy Forest', url: 'https://images.unsplash.com/photo-1448375240586-882707db888b?w=1600&q=80' },
+  { name: 'Desert Dunes', url: 'https://images.unsplash.com/photo-1509316975850-ff9c5deb0cd9?w=1600&q=80' },
 ];
+
+const DEFAULT_EXTENSIONS = ['txt', 'md', 'smc', 'html', 'js', 'css', 'json', 'bat', 'jpg', 'png', 'mp3', 'mp4', 'log'];
 
 export default function ControlPanelApp({ args }: AppProps) {
   const initialSec = (args as { section?: Section } | undefined)?.section ?? 'background';
   const [section, setSection] = useState<Section>(initialSec);
+  const [wpSource, setWpSource] = useState<'unsplash' | 'custom'>('unsplash');
+  const [appsTab, setAppsTab] = useState<'installed' | 'defaults'>('installed');
+  const [, setTick] = useState(0);
   const state = useWindowStore();
 
   const [theme, setTheme] = useState<string>(() =>
     registry.get('Software.GlitterOS.Personalization.Theme', 'dark')
   );
   const [accent, setAccent] = useState<string>(() =>
-    registry.get('Software.GlitterOS.Personalization.AccentColor', '#3b82f6')
+    registry.get('Software.GlitterOS.Personalization.AccentColor', '#0078d7')
+  );
+  const [showSplash, setShowSplash] = useState<boolean>(() =>
+    registry.get('Software.GlitterOS.Personalization.ShowSplash', false)
   );
   const [snapping, setSnapping] = useState<boolean>(() =>
-    registry.get('Software.GlitterOS.WindowManager.WindowSnapping', true)
+    registry.get('Software.GlitterOS.System.WindowSnapping', true)
   );
   const [restoreSession, setRestoreSession] = useState<boolean>(() =>
     registry.get('Software.GlitterOS.System.RestoreSession', true)
@@ -45,6 +56,16 @@ export default function ControlPanelApp({ args }: AppProps) {
     setAccent(color);
     registry.set('Software.GlitterOS.Personalization.AccentColor', color);
     document.documentElement.style.setProperty('--accent', color);
+  };
+
+  const chooseWallpaperTarget = async (url: string, name: string) => {
+    const res = await windowStore.messageBox(
+      'Set Wallpaper',
+      `Set "${name}" as your Home screen wallpaper? (Choose No for Lock screen)`,
+      { buttons: 'yesnocancel', icon: 'ri-image-line' }
+    );
+    if (res === 'yes') windowStore.setWallpaper(url, 'home');
+    else if (res === 'no') windowStore.setWallpaper(url, 'lock');
   };
 
   const uploadWallpaper = (target: 'home' | 'lock') => {
@@ -76,6 +97,7 @@ export default function ControlPanelApp({ args }: AppProps) {
   };
 
   const apps = appRegistry.getAll();
+  const isCustomWp = state.wallpaper.startsWith('data:');
 
   return (
     <div class="app-split">
@@ -84,9 +106,10 @@ export default function ControlPanelApp({ args }: AppProps) {
           [
             ['background', 'ri-image-line', 'Background'],
             ['appearance', 'ri-palette-line', 'Appearance'],
-            ['windows', 'ri-window-line', 'Windows'],
+            ['windows', 'ri-window-line', 'Window Management'],
             ['apps', 'ri-apps-line', 'Applications'],
             ['system', 'ri-computer-line', 'System'],
+            ['privacy', 'ri-shield-check-line', 'Privacy & Security'],
           ] as const
         ).map(([id, icon, label]) => (
           <button
@@ -104,62 +127,99 @@ export default function ControlPanelApp({ args }: AppProps) {
       <div class="app-main" style={{ padding: '20px' }}>
         {section === 'background' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-            <h2 style={{ margin: 0, fontSize: '18px' }}>Background & Wallpapers</h2>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))', gap: '12px' }}>
-              {STOCK_WALLPAPERS.map((wp) => (
-                <div
-                  key={wp.url}
-                  style={{
-                    borderRadius: 'var(--radius-md)',
-                    overflow: 'hidden',
-                    border: state.wallpaper === wp.url ? '2px solid var(--accent)' : '1px solid var(--border-color)',
-                    background: 'var(--bg-subtle)',
-                  }}
-                >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <h2 style={{ margin: 0, fontSize: '18px' }}>Background</h2>
+              <select
+                class="os-input"
+                style={{ width: 'auto' }}
+                value={wpSource}
+                onChange={(e) => setWpSource((e.target as HTMLSelectElement).value as 'unsplash' | 'custom')}
+              >
+                <option value="unsplash">Unsplash & Stock</option>
+                <option value="custom">Upload My Own</option>
+              </select>
+            </div>
+
+            {wpSource === 'unsplash' ? (
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(155px, 1fr))', gap: '10px' }}>
+                {STOCK_WALLPAPERS.map((wp) => (
                   <div
+                    key={wp.url}
                     style={{
-                      height: '96px',
-                      backgroundImage: `url("${wp.url}")`,
-                      backgroundSize: 'cover',
-                      backgroundPosition: 'center',
+                      border: state.wallpaper === wp.url ? '2px solid var(--accent)' : '1px solid var(--border-color)',
+                      background: 'var(--bg-subtle)',
                       cursor: 'pointer',
                     }}
-                    onClick={() => windowStore.setWallpaper(wp.url, 'home')}
+                    onClick={() => void chooseWallpaperTarget(wp.url, wp.name)}
+                  >
+                    <div
+                      style={{
+                        height: '92px',
+                        backgroundImage: `url("${wp.url}")`,
+                        backgroundSize: 'cover',
+                        backgroundPosition: 'center',
+                      }}
+                    />
+                    <div style={{ padding: '6px 8px', fontSize: '12px' }}>{wp.name}</div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                {isCustomWp && (
+                  <div
+                    style={{
+                      height: '140px',
+                      backgroundImage: `url("${state.wallpaper}")`,
+                      backgroundSize: 'cover',
+                      backgroundPosition: 'center',
+                      border: '1px solid var(--border-color)',
+                    }}
                   />
-                  <div style={{ padding: '8px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '12px' }}>
-                    <span>{wp.name}</span>
+                )}
+                <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+                  <button type="button" class="os-btn primary" onClick={() => uploadWallpaper('home')}>
+                    <i class="ri-upload-2-line" /> Upload Desktop Wallpaper
+                  </button>
+                  <button type="button" class="os-btn" onClick={() => uploadWallpaper('lock')}>
+                    <i class="ri-lock-line" /> Upload Lock Wallpaper
+                  </button>
+                  {isCustomWp && (
                     <button
                       type="button"
-                      class="os-btn"
-                      style={{ padding: '2px 6px', fontSize: '11px' }}
-                      onClick={() => windowStore.setWallpaper(wp.url, 'lock')}
+                      class="os-btn danger"
+                      onClick={() => windowStore.setWallpaper('res/wallpaper.svg', 'home')}
                     >
-                      Set Lock
+                      Remove Custom Wallpaper
                     </button>
-                  </div>
+                  )}
                 </div>
-              ))}
-            </div>
-            <div style={{ display: 'flex', gap: '10px' }}>
-              <button type="button" class="os-btn primary" onClick={() => uploadWallpaper('home')}>
-                <i class="ri-upload-2-line" /> Upload Desktop Wallpaper
-              </button>
-              <button type="button" class="os-btn" onClick={() => uploadWallpaper('lock')}>
-                <i class="ri-lock-line" /> Upload Lock Wallpaper
-              </button>
-            </div>
+              </div>
+            )}
           </div>
         )}
 
         {section === 'appearance' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', maxWidth: '420px' }}>
             <h2 style={{ margin: 0, fontSize: '18px' }}>Appearance</h2>
+            <label style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '13px', cursor: 'pointer' }}>
+              <input
+                type="checkbox"
+                checked={showSplash}
+                onChange={(e) => {
+                  const v = (e.target as HTMLInputElement).checked;
+                  setShowSplash(v);
+                  registry.set('Software.GlitterOS.Personalization.ShowSplash', v);
+                }}
+              />
+              <span>Show application splash screens</span>
+            </label>
             <label style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '13px' }}>
               <span>Color Theme</span>
               <select class="os-input" value={theme} onChange={(e) => applyTheme((e.target as HTMLSelectElement).value)}>
-                <option value="system">System Default</option>
-                <option value="dark">Dark</option>
+                <option value="dark">Dark (Windows 10 Default)</option>
                 <option value="light">Light</option>
+                <option value="system">System Preference</option>
               </select>
             </label>
             <label style={{ display: 'flex', alignItems: 'center', gap: '12px', fontSize: '13px' }}>
@@ -179,6 +239,7 @@ export default function ControlPanelApp({ args }: AppProps) {
                 onChange={(e) => {
                   const v = (e.target as HTMLInputElement).checked;
                   setSnapping(v);
+                  registry.set('Software.GlitterOS.System.WindowSnapping', v);
                   registry.set('Software.GlitterOS.WindowManager.WindowSnapping', v);
                 }}
               />
@@ -188,61 +249,98 @@ export default function ControlPanelApp({ args }: AppProps) {
         )}
 
         {section === 'apps' && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
-            <h2 style={{ margin: 0, fontSize: '18px' }}>Installed Applications</h2>
-            <table class="os-table">
-              <thead>
-                <tr>
-                  <th>Application</th>
-                  <th>Executable</th>
-                  <th>Action</th>
-                </tr>
-              </thead>
-              <tbody>
-                {apps.map((app) => (
-                  <tr key={app.id}>
-                    <td>
-                      <i class={app.icon} style={{ color: app.color, marginRight: '8px' }} />
-                      {app.name}
-                    </td>
-                    <td style={{ color: 'var(--text-muted)' }}>{app.exe}</td>
-                    <td>
-                      <button
-                        type="button"
-                        class="os-btn"
-                        style={{ padding: '3px 10px', fontSize: '12px' }}
-                        onClick={() => processManager.launchApp(app.id)}
-                      >
-                        Launch
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-
-            <h3 style={{ margin: '8px 0 0', fontSize: '15px' }}>Default Extension Associations</h3>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: '10px' }}>
-              {Object.entries(extMap).map(([ext, appId]) => (
-                <label key={ext} style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px' }}>
-                  <span style={{ width: '52px', fontFamily: 'var(--font-mono)' }}>.{ext}</span>
-                  <select
-                    class="os-input"
-                    value={appId}
-                    onChange={(e) => {
-                      const val = (e.target as HTMLSelectElement).value;
-                      const next = { ...extMap, [ext]: val };
-                      setExtMap(next);
-                      registry.set(`Software.GlitterOS.Explorer.Defaults.Extensions.${ext}`, val);
-                    }}
-                  >
-                    {apps.map((a) => (
-                      <option key={a.id} value={a.id}>{a.name}</option>
-                    ))}
-                  </select>
-                </label>
-              ))}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+            <div style={{ display: 'flex', gap: '8px', borderBottom: '1px solid var(--border-color)', paddingBottom: '8px' }}>
+              <button
+                type="button"
+                class={`os-btn ${appsTab === 'installed' ? 'primary' : ''}`}
+                onClick={() => setAppsTab('installed')}
+              >
+                Installed Apps
+              </button>
+              <button
+                type="button"
+                class={`os-btn ${appsTab === 'defaults' ? 'primary' : ''}`}
+                onClick={() => setAppsTab('defaults')}
+              >
+                Default Apps
+              </button>
             </div>
+
+            {appsTab === 'installed' ? (
+              <table class="os-table">
+                <thead>
+                  <tr>
+                    <th>Application</th>
+                    <th>Executable</th>
+                    <th>Type</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {apps.map((app) => (
+                    <tr key={app.id} onDblClick={() => processManager.launchApp(app.id)}>
+                      <td>
+                        <i class={app.icon} style={{ color: app.color, marginRight: '8px' }} />
+                        {app.name}
+                      </td>
+                      <td style={{ color: 'var(--text-muted)' }}>{app.exe}</td>
+                      <td style={{ color: 'var(--text-muted)' }}>System App</td>
+                      <td style={{ display: 'flex', gap: '6px' }}>
+                        <button
+                          type="button"
+                          class="os-btn"
+                          style={{ padding: '2px 8px', fontSize: '12px' }}
+                          onClick={() => processManager.launchApp(app.id)}
+                        >
+                          Open
+                        </button>
+                        <button
+                          type="button"
+                          class="os-btn danger"
+                          style={{ padding: '2px 8px', fontSize: '12px' }}
+                          onClick={async () => {
+                            const res = await windowStore.messageBox(
+                              'Uninstall',
+                              `Uninstall ${app.name}?`,
+                              { buttons: 'yesno', icon: 'ri-delete-bin-line' }
+                            );
+                            if (res === 'yes') {
+                              appRegistry.unregister(app.id);
+                              setTick((t) => t + 1);
+                            }
+                          }}
+                        >
+                          Uninstall
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            ) : (
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: '10px' }}>
+                {DEFAULT_EXTENSIONS.map((ext) => (
+                  <label key={ext} style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px' }}>
+                    <span style={{ width: '56px', fontFamily: 'var(--font-mono)' }}>.{ext}</span>
+                    <select
+                      class="os-input"
+                      value={extMap[ext] ?? 'notepad'}
+                      onChange={(e) => {
+                        const val = (e.target as HTMLSelectElement).value;
+                        const next = { ...extMap, [ext]: val };
+                        setExtMap(next);
+                        registry.set(`Software.GlitterOS.Explorer.Defaults.Extensions.${ext}`, val);
+                      }}
+                    >
+                      {apps.map((a) => (
+                        <option key={a.id} value={a.id}>{a.name}</option>
+                      ))}
+                    </select>
+                  </label>
+                ))}
+              </div>
+            )}
           </div>
         )}
 
@@ -261,12 +359,25 @@ export default function ControlPanelApp({ args }: AppProps) {
               />
               <span>Restore open windows on startup</span>
             </label>
-            <div style={{ padding: '12px', borderRadius: 'var(--radius-md)', background: 'var(--bg-subtle)', display: 'flex', flexDirection: 'column', gap: '6px' }}>
-              <div><strong>OS:</strong> RiffOS 2.0 (Preact + TypeScript)</div>
+            <div style={{ padding: '14px', background: 'var(--bg-subtle)', border: '1px solid var(--border-color)', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+              <div><strong>Device Name:</strong> RiffOS-PC</div>
+              <div><strong>OS:</strong> RiffOS 2.0</div>
               <div><strong>Platform:</strong> {navigator.platform}</div>
               <div><strong>Logical Cores:</strong> {navigator.hardwareConcurrency || 'N/A'}</div>
-              <div><strong>User Agent:</strong> {navigator.userAgent}</div>
+              <div><strong>Device Memory:</strong> {(navigator as unknown as { deviceMemory?: number }).deviceMemory ? `${(navigator as unknown as { deviceMemory?: number }).deviceMemory} GB` : 'N/A'}</div>
+              <div><strong>Screen:</strong> {window.screen.width} × {window.screen.height} ({window.screen.colorDepth}-bit)</div>
+              <div><strong>Language:</strong> {navigator.language}</div>
+              <div><strong>Timezone:</strong> {Intl.DateTimeFormat().resolvedOptions().timeZone}</div>
+              <div><strong>Online:</strong> {navigator.onLine ? 'Yes' : 'No'}</div>
             </div>
+          </div>
+        )}
+
+        {section === 'privacy' && (
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '240px', color: 'var(--text-muted)', gap: '10px' }}>
+            <i class="ri-shield-check-line" style={{ fontSize: '42px', color: 'var(--accent)' }} />
+            <div style={{ fontSize: '15px', fontWeight: 600 }}>Privacy & Security</div>
+            <div style={{ fontSize: '13px' }}>All RiffOS data is stored locally in your browser.</div>
           </div>
         )}
       </div>

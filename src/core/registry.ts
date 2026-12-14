@@ -9,7 +9,7 @@ const DEFAULT_REGISTRY: RegistryTree = {
   Software: {
     GlitterOS: {
       Personalization: {
-        Wallpaper: 'res/default.svg',
+        Wallpaper: 'res/wallpaper.svg',
         LockScreenWallpaper: '',
         ShowSplash: false,
         Theme: 'dark',
@@ -72,7 +72,11 @@ class RegistryService {
       if (raw) {
         const parsed = JSON.parse(raw);
         if (isPlainObject(parsed)) {
-          return this.mergeDefaults(parsed, deepClone(DEFAULT_REGISTRY));
+          const merged = this.mergeDefaults(parsed, deepClone(DEFAULT_REGISTRY));
+          const p = (merged.Software as RegistryTree)?.GlitterOS as RegistryTree | undefined;
+          const pers = p?.Personalization as RegistryTree | undefined;
+          if (pers?.Wallpaper === 'res/default.svg') pers.Wallpaper = 'res/wallpaper.svg';
+          return merged;
         }
       }
     } catch (err) {

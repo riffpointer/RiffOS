@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import type { AppProps } from '../core/appRegistry';
+import { appRegistry, type AppProps } from '../core/appRegistry';
 import { fs } from '../core/fileSystem';
 import { notificationService } from '../core/notificationService';
 import { processManager } from '../core/processManager';
@@ -22,6 +22,9 @@ interface OutputLine {
 export default function CmdApp({ winId, args }: AppProps) {
   const [cwd, setCwd] = useState<string>(() =>
     registry.get('Software.GlitterOS.Cmd.CurrentDirectory', 'C:\\Users\\User')
+  );
+  const [aliases, setAliases] = useState<Record<string, string>>(() =>
+    registry.get('Software.GlitterOS.Cmd.Aliases', {})
   );
   const [lines, setLines] = useState<OutputLine[]>([
     { id: 1, text: 'RiffOS Command Prompt [Version 2.0.0]', kind: 'info' },
@@ -86,11 +89,19 @@ export default function CmdApp({ winId, args }: AppProps) {
     }
   }, []);
 
-  const executeSingleCommand = async (rawLine: string, currentCwd: string): Promise<{ ok: boolean; output: string; nextCwd: string }> => {
+  const executeSingleCommand = async (
+    rawLine: string,
+    currentCwd: string
+  ): Promise<{ ok: boolean; output: string; nextCwd: string }> => {
     const trimmed = rawLine.trim();
     if (!trimmed) return { ok: true, output: '', nextCwd: currentCwd };
 
     const parts = trimmed.match(/(?:[^\s"]+|"[^"]*")+/g)?.map((p) => p.replace(/^"|"$/g, '')) ?? [];
+    const firstLower = (parts[0] ?? '').toLowerCase();
+    if (aliases[firstLower]) {
+      return executeSingleCommand(`${aliases[firstLower]} ${parts.slice(1).join(' ')}`, currentCwd);
+    }
+
     const cmd = (parts[0] ?? '').toUpperCase();
     const rest = parts.slice(1);
 
@@ -101,23 +112,26 @@ export default function CmdApp({ winId, args }: AppProps) {
           nextCwd: currentCwd,
           output: [
             'Available Commands:',
-            '  HELP             Show this help',
-            '  CLS / CLEAR      Clear screen',
-            '  CD [path]        Change directory',
-            '  PWD              Print working directory',
-            '  DIR / LS [path]  List directory contents',
-            '  TYPE / CAT <f>   Display file contents',
-            '  ECHO <text>      Print text (supports > file)',
-            '  MD / MKDIR <d>   Create directory',
-            '  DEL / RM <f>     Delete file',
-            '  RD / RMDIR <d>   Remove directory (-rf for recursive)',
-            '  REN / MV <a> <b> Rename or move',
-            '  COPY / CP <a><b> Copy file or folder',
-            '  RUNSMC <file>    Execute an SMC script',
-            '  OPEN <app|file>  Launch app or open file',
-            '  NOTIFY <t|msg>   Send system notification',
-            '  VER              Show RiffOS version',
-            '  EXIT             Close terminal',
+            '  HELP               Show this help',
+            '  CLS / CLEAR        Clear screen',
+            '  CD [path]          Change directory',
+            '  PWD                Print working directory',
+            '  DIR / LS [path]    List directory contents',
+            '  TYPE / CAT <f>     Display file contents',
+            '  ECHO <text>        Print text (supports > file)',
+            '  MD / MKDIR <d>     Create directory',
+            '  DEL / RM <f>       Delete file',
+            '  RD / RMDIR <d>     Remove directory (-rf for recursive)',
+            '  REN / MV <a> <b>   Rename or move',
+            '  COPY / CP <a> <b>  Copy file or folder',
+            '  EDIT [file]        Open DOS Editor',
+            '  RUNSMC <file>      Execute an SMC script',
+            '  ALIAS [k=v]        List or set command alias',
+            '  HISTORY [clear]    Show or clear command history',
+            '  OPEN <app|file>    Launch app or open file',
+            '  NOTIFY <t|msg>     Send system notification',
+            '  VER                Show RiffOS version',
+            '  EXIT               Close terminal',
           ].join('\n'),
         };
       case 'CLS':
@@ -131,6 +145,35 @@ export default function CmdApp({ winId, args }: AppProps) {
       case 'EXIT':
         windowStore.closeWindow(winId);
         return { ok: true, output: '', nextCwd: currentCwd };
+      case 'HISTORY':
+        if (rest[0]?.toLowerCase() === 'clear') {
+          setHistory([]);
+          registry.set('Software.GlitterOS.Cmd.History', []);
+          return { ok: true, output: 'History cleared.', nextCwd: currentCwd };
+        }
+        return { ok: true, output: [...history].reverse().join('\n'), nextCwd: currentCwd };
+      case 'ALIAS': {
+        if (!rest[0]) {
+          const out = Object.entries(aliases).map(([k, v]) => `${k}=${v}`).join('\n');
+          return { ok: true, output: out || 'No aliases defined.', nextCwd: currentCwd };
+        }
+        const eq = rest.join(' ').indexOf('=');
+        if (eq > 0) {
+          const k = rest.join(' ').slice(0, eq).trim().toLowerCase();
+          const v = rest.join(' ').slice(eq + 1).trim();
+          const next = { ...aliases, [k]: v };
+          setAliases(next);
+          registry.set('Software.GlitterOS.Cmd.Aliases', next);
+          return { ok: true, output: `Alias set: ${k}=${v}`, nextCwd: currentCwd };
+        }
+        return { ok: false, output: 'Usage: ALIAS name=command', nextCwd: currentCwd };
+      }
+      case 'EDIT': {
+        fs.cd(currentCwd);
+        const target = rest[0] ? fs.normalizePath(rest[0]) : undefined;
+        processManager.launchApp('edit', target ? { filePath: target } : undefined);
+        return { ok: true, output: '', nextCwd: currentCwd };
+      }
       case 'CD': {
         const target = rest[0];
         if (!target) return { ok: true, output: currentCwd, nextCwd: currentCwd };
@@ -147,11 +190,18 @@ export default function CmdApp({ winId, args }: AppProps) {
         const target = rest[0] || currentCwd;
         const res = fs.ls(target);
         if (!res.ok || !res.items) return { ok: false, output: res.error ?? 'Error', nextCwd: currentCwd };
-        const rows = res.items.map(
-          (i) =>
-            `${i.type === 'dir' ? '<DIR>   ' : `${String(i.size).padStart(7, ' ')} `} ${i.name}`
-        );
-        return { ok: true, output: ` Directory of ${fs.normalizePath(target)}\n\n${rows.join('\n')}`, nextCwd: currentCwd };
+        let fileCount = 0;
+        let dirCount = 0;
+        const rows = res.items.map((i) => {
+          if (i.type === 'dir') dirCount++;
+          else fileCount++;
+          return `${i.type === 'dir' ? '<DIR>   ' : `${String(i.size).padStart(7, ' ')} `} ${i.name}`;
+        });
+        return {
+          ok: true,
+          output: ` Directory of ${fs.normalizePath(target)}\n\n${rows.join('\n')}\n\n ${fileCount} File(s), ${dirCount} Dir(s)`,
+          nextCwd: currentCwd,
+        };
       }
       case 'TYPE':
       case 'CAT': {
@@ -165,8 +215,9 @@ export default function CmdApp({ winId, args }: AppProps) {
       case 'MD':
       case 'MKDIR': {
         fs.cd(currentCwd);
-        if (!rest[0]) return { ok: false, output: 'Usage: MKDIR <dir>', nextCwd: currentCwd };
-        const res = fs.mkdir(rest[0], true);
+        const target = rest.find((r) => !r.startsWith('-'));
+        if (!target) return { ok: false, output: 'Usage: MKDIR <dir>', nextCwd: currentCwd };
+        const res = fs.mkdir(target, true);
         return { ok: res.ok, output: res.ok ? '' : (res.error ?? 'Error'), nextCwd: currentCwd };
       }
       case 'DEL':
@@ -207,6 +258,7 @@ export default function CmdApp({ winId, args }: AppProps) {
       }
       case 'OPEN': {
         if (!rest[0]) return { ok: false, output: 'Usage: OPEN <appId|file>', nextCwd: currentCwd };
+        fs.cd(currentCwd);
         const launched = processManager.launchApp(rest[0]) || processManager.run(rest[0]);
         return { ok: !!launched, output: launched ? '' : `Could not open ${rest[0]}`, nextCwd: currentCwd };
       }
@@ -219,7 +271,22 @@ export default function CmdApp({ winId, args }: AppProps) {
         return { ok: true, output: '', nextCwd: currentCwd };
       }
       default: {
-        // Fallback: try executing via SMC interpreter (handles let, @proc, etc.)
+        // Check installed apps by id/exe or .smc file in cwd
+        const app = appRegistry.getAll().find(
+          (a) => a.id.toLowerCase() === firstLower || a.exe.toLowerCase() === firstLower
+        );
+        if (app) {
+          processManager.launchApp(app.id);
+          return { ok: true, output: '', nextCwd: currentCwd };
+        }
+        fs.cd(currentCwd);
+        if (firstLower.endsWith('.smc') && fs.exists(parts[0])) {
+          const catRes = fs.cat(parts[0]);
+          if (catRes.ok) {
+            await runSmc(catRes.content ?? '', parts[0], currentCwd);
+            return { ok: true, output: '', nextCwd: currentCwd };
+          }
+        }
         await runSmc(trimmed, 'interactive.smc', currentCwd);
         return { ok: true, output: '', nextCwd: currentCwd };
       }
@@ -265,23 +332,43 @@ export default function CmdApp({ winId, args }: AppProps) {
 
     setRunning(true);
     try {
-      const redirIdx = trimmed.indexOf(' > ');
-      if (redirIdx > 0) {
-        const cmdPart = trimmed.slice(0, redirIdx);
-        const filePart = trimmed.slice(redirIdx + 3).trim().replace(/^"|"$/g, '');
-        const res = await executeSingleCommand(cmdPart, cwd);
-        if (res.output) {
-          fs.cd(res.nextCwd);
-          fs.write(filePart, res.output);
+      const segments = trimmed.split('&&').map((s) => s.trim()).filter(Boolean);
+      let activeCwd = cwd;
+      for (const seg of segments) {
+        const redirIdx = seg.indexOf(' > ');
+        if (redirIdx > 0) {
+          const cmdPart = seg.slice(0, redirIdx);
+          const filePart = seg.slice(redirIdx + 3).trim().replace(/^"|"$/g, '');
+          const res = await executeSingleCommand(cmdPart, activeCwd);
+          activeCwd = res.nextCwd;
+          if (res.output) {
+            fs.cd(activeCwd);
+            fs.write(filePart, res.output);
+          }
+          if (!res.ok) break;
+        } else {
+          const res = await executeSingleCommand(seg, activeCwd);
+          activeCwd = res.nextCwd;
+          if (res.output) print(res.output, res.ok ? 'normal' : 'error');
+          if (!res.ok) break;
         }
-      } else {
-        const res = await executeSingleCommand(trimmed, cwd);
-        if (res.output) print(res.output, res.ok ? 'normal' : 'error');
       }
     } catch (err) {
       print(String(err), 'error');
     } finally {
       setRunning(false);
+    }
+  };
+
+  const handleTabComplete = () => {
+    const tokens = input.split(' ');
+    const last = tokens[tokens.length - 1] ?? '';
+    const listing = fs.ls(cwd);
+    if (!listing.ok || !listing.items) return;
+    const match = listing.items.find((i) => i.name.toLowerCase().startsWith(last.toLowerCase()));
+    if (match) {
+      tokens[tokens.length - 1] = match.name.includes(' ') ? `"${match.name}"` : match.name;
+      setInput(tokens.join(' '));
     }
   };
 
@@ -304,7 +391,10 @@ export default function CmdApp({ winId, args }: AppProps) {
             value={input}
             onInput={(e) => setInput((e.target as HTMLInputElement).value)}
             onKeyDown={(e) => {
-              if (e.key === 'Enter') {
+              if (e.key === 'Tab') {
+                e.preventDefault();
+                handleTabComplete();
+              } else if (e.key === 'Enter') {
                 const val = input;
                 setInput('');
                 void runCommand(val);

@@ -4,6 +4,10 @@ import { notificationService, type NotificationItem } from '../core/notification
 import { serviceManager } from '../core/serviceManager';
 import { windowStore, useWindowStore } from '../core/windowStore';
 
+function formatNotifTime(ts: number): string {
+  return new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+}
+
 export function ActionCentre() {
   const state = useWindowStore();
   const [items, setItems] = useState<readonly NotificationItem[]>(() => notificationService.list());
@@ -34,12 +38,16 @@ export function ActionCentre() {
         />
       )}
       <aside class={`os-action-centre ${state.actionCentreOpen ? 'open' : ''}`} aria-label="Action Centre">
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <strong>Action Centre</strong>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', paddingBottom: '10px', borderBottom: '1px solid #3a3a3a' }}>
+          <div>
+            <strong style={{ fontSize: '1rem' }}>Action Centre</strong>
+            <div style={{ fontSize: '0.75rem', color: '#999', marginTop: '2px' }}>
+              {new Date().toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' })}
+            </div>
+          </div>
           <button
             type="button"
-            class="os-btn"
-            style={{ padding: '3px 9px', fontSize: '12px' }}
+            style={{ background: 'none', border: 'none', color: 'var(--accent)', fontSize: '0.78rem', cursor: 'pointer' }}
             onClick={() => notificationService.clearAll()}
           >
             Clear all
@@ -51,14 +59,13 @@ export function ActionCentre() {
             <div
               style={{
                 padding: '10px',
-                borderRadius: 'var(--radius-md)',
                 background: 'rgba(245, 158, 11, 0.16)',
                 border: '1px solid rgba(245, 158, 11, 0.4)',
                 fontSize: '12px',
               }}
             >
               <div style={{ fontWeight: 600, marginBottom: '4px' }}>
-                <i class="ri-alert-line" /> NotificationService is stopped
+                <i class="ri-alert-line" /> NotificationService is disabled
               </div>
               <button
                 type="button"
@@ -72,7 +79,7 @@ export function ActionCentre() {
           )}
 
           {items.length === 0 ? (
-            <div style={{ textAlign: 'center', color: 'var(--text-muted)', padding: '36px 12px', fontSize: '13px' }}>
+            <div style={{ textAlign: 'center', color: '#888', padding: '36px 12px', fontSize: '13px' }}>
               No new notifications
             </div>
           ) : (
@@ -81,23 +88,40 @@ export function ActionCentre() {
                 key={n.id}
                 style={{
                   padding: '10px 12px',
-                  borderRadius: 'var(--radius-md)',
-                  background: 'var(--bg-subtle)',
-                  border: '1px solid var(--border-color)',
+                  background: 'rgba(255, 255, 255, 0.06)',
+                  border: '1px solid rgba(255, 255, 255, 0.08)',
                   fontSize: '13px',
                 }}
               >
-                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
                   <strong>{n.title}</strong>
-                  <button
-                    type="button"
-                    style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)' }}
-                    onClick={() => notificationService.dismiss(n.id)}
-                  >
-                    <i class="ri-close-line" />
-                  </button>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <span style={{ fontSize: '11px', color: '#888' }}>{formatNotifTime(n.timestamp)}</span>
+                    <button
+                      type="button"
+                      style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#aaa', padding: 0 }}
+                      onClick={() => notificationService.dismiss(n.id)}
+                    >
+                      <i class="ri-close-line" />
+                    </button>
+                  </div>
                 </div>
-                <div style={{ color: 'var(--text-muted)', fontSize: '12px' }}>{n.message}</div>
+                <div style={{ color: '#ccc', fontSize: '12px' }}>{n.message}</div>
+                {n.actions && n.actions.length > 0 && (
+                  <div style={{ display: 'flex', gap: '6px', marginTop: '8px', flexWrap: 'wrap' }}>
+                    {n.actions.slice(0, 3).map((act, idx) => (
+                      <button
+                        key={idx}
+                        type="button"
+                        class="os-btn"
+                        style={{ padding: '3px 8px', fontSize: '11px' }}
+                        onClick={() => act.onClick?.()}
+                      >
+                        {act.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
             ))
           )}
@@ -148,6 +172,7 @@ export function ActionCentre() {
               type="button"
               class="os-btn"
               style={{ padding: '5px 8px' }}
+              title="Mute/Unmute"
               onClick={() => windowStore.setPartial({ muted: !state.muted })}
             >
               <i class={state.muted || state.volume === 0 ? 'ri-volume-mute-line' : 'ri-volume-up-line'} />
@@ -162,9 +187,15 @@ export function ActionCentre() {
             />
           </label>
           <label style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '13px' }}>
-            <span class="os-btn" style={{ padding: '5px 8px' }}>
+            <button
+              type="button"
+              class="os-btn"
+              style={{ padding: '5px 8px' }}
+              title="Toggle Brightness"
+              onClick={() => windowStore.setPartial({ brightness: state.brightness > 40 ? 35 : 100 })}
+            >
               <i class="ri-sun-line" />
-            </span>
+            </button>
             <input
               type="range"
               min={25}

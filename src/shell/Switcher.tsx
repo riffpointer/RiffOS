@@ -26,6 +26,11 @@ export function Switcher() {
       if (e.key === 'Tab' && e.shiftKey) {
         e.preventDefault();
         setIdx((i) => (windows.length ? (i + 1) % windows.length : 0));
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        const chosen = windows[idx];
+        windowStore.setPartial({ switcherOpen: false });
+        if (chosen) windowStore.focusWindow(chosen.id);
       } else if (e.key === 'Escape') {
         windowStore.setPartial({ switcherOpen: false });
       }
