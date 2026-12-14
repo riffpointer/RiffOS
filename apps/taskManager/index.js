@@ -1,6 +1,12 @@
+import { gosShowContextMenu } from '../../ui/components/popupMenuManager.js';
+import { getFullIcon, ServiceManager } from '../../src/core/appServices';
+import { Widgets } from '../../ui/components/widgets.js';
+import './styles.css';
+import { eventBus } from '../../src/core/eventBus';
+
 // ── Task Manager — Windows 10 Dark Edition ──────────────────────────────────────
 
-function launchTaskManager() {
+export function launchTaskManager(wm) {
     const container = document.createElement('div');
     container.className = 'gos-taskmgr';
 
@@ -12,6 +18,8 @@ function launchTaskManager() {
         mem: Array(60).fill(0)
     };
     let _perfInterval = null;
+    let refreshPerformance;
+    let graphObserver;
 
     // ── Components ────────────────────────────────────────────────────────────
     const header = document.createElement('div');
@@ -81,13 +89,9 @@ function launchTaskManager() {
         header.querySelectorAll('.gos-tab').forEach(t => {
             t.classList.toggle('active', t.innerText.toLowerCase() === id);
         });
+        if (id === 'performance') startPerfMonitoring();
+        else stopPerfMonitoring();
         updateViews();
-
-        if (id === 'performance') {
-            startPerfMonitoring();
-        } else {
-            stopPerfMonitoring();
-        }
     }
 
     // Listen for window changes to update lists
@@ -109,7 +113,7 @@ function launchTaskManager() {
         }
     };
     window.addEventListener('gos-window-changed', winChangeListener);
-    window.addEventListener('gos-service-changed', winChangeListener);
+    const stopWatchingServices = eventBus.subscribe('service:changed', winChangeListener);
 
     // ── Views ─────────────────────────────────────────────────────────────────
     function updateViews() {
@@ -140,84 +144,27 @@ function launchTaskManager() {
     }
 
     // ── Task context menu ──────────────────────────────────────────────────────
-    let _taskCtxMenu = null;
-    let _taskCtxListener = null;
-
-    function closeTaskContextMenu() {
-        if (_taskCtxMenu) {
-            _taskCtxMenu.remove();
-            _taskCtxMenu = null;
-        }
-        if (_taskCtxListener) {
-            window.removeEventListener('mousedown', _taskCtxListener, true);
-            _taskCtxListener = null;
-        }
-    }
-
     function showTaskContextMenu(x, y, row) {
-        closeTaskContextMenu();
-
-        _taskCtxMenu = document.createElement('div');
-        _taskCtxMenu.style.cssText = `
-            position:fixed;left:${x}px;top:${y}px;z-index:99999;
-            background:#2b2b2b;border:1px solid #444;min-width:160px;padding:2px;
-            box-shadow:2px 2px 8px rgba(0,0,0,0.45);font-size:0.85rem;
-        `;
-
-        const closeItem = document.createElement('div');
-        closeItem.style.cssText = 'padding:6px 20px;color:#f44336;cursor:pointer;';
-        closeItem.textContent = row.kind === 'service' ? 'Stop Service' : 'Close';
-        closeItem.onmouseenter = () => closeItem.style.backgroundColor = '#3f3f3f';
-        closeItem.onmouseleave = () => closeItem.style.backgroundColor = '';
-        closeItem.onclick = () => {
-            closeTaskContextMenu();
-            if (!_selectedIds.includes(row.id)) {
-                _selectedIds = [row.id];
-            }
-            _selectedIds.forEach(id => terminateTaskById(id));
-            _selectedIds = [];
-            updateViews();
-        };
-
-        if (row.kind === 'window') {
-            const focusItem = document.createElement('div');
-            focusItem.style.cssText = 'padding:6px 20px;color:#eee;cursor:pointer;';
-            focusItem.textContent = 'Focus Window';
-            focusItem.onmouseenter = () => focusItem.style.backgroundColor = '#3f3f3f';
-            focusItem.onmouseleave = () => focusItem.style.backgroundColor = '';
-            focusItem.onclick = () => { closeTaskContextMenu(); wm.focusWindow(row.id); };
-            const divider = document.createElement('hr');
-            divider.style.cssText = 'margin:2px 0;border-color:#444;';
-            _taskCtxMenu.append(focusItem, divider, closeItem);
-        } else {
-            if (typeof ServiceManager !== 'undefined') {
-                const svc = ServiceManager.get(row.serviceId);
-                const startRestart = document.createElement('div');
-                startRestart.style.cssText = 'padding:6px 20px;color:#9ee2ff;cursor:pointer;';
-                startRestart.textContent = svc && svc.running ? 'Restart Service' : 'Start Service';
-                startRestart.onmouseenter = () => startRestart.style.backgroundColor = '#3f3f3f';
-                startRestart.onmouseleave = () => startRestart.style.backgroundColor = '';
-                startRestart.onclick = () => {
-                    closeTaskContextMenu();
-                    if (svc && svc.running) ServiceManager.restart(row.serviceId);
-                    else ServiceManager.start(row.serviceId, { manual: true });
+        const service = row.kind === 'service' && ServiceManager.get(row.serviceId);
+        const primary = service ? {
+            label: service.running ? 'Restart Service' : 'Start Service',
+            action: () => service.running ? ServiceManager.restart(row.serviceId) : ServiceManager.start(row.serviceId)
+        } : { label: 'Focus Window', action: () => wm.focusWindow(row.id) };
+        gosShowContextMenu(x, y, [
+            primary,
+            { type: 'sep' },
+            {
+                label: service ? 'Stop Service' : 'Close',
+                color: 'danger',
+                disabled: service && !service.running,
+                action: () => {
+                    const ids = _selectedIds.includes(row.id) ? [..._selectedIds] : [row.id];
+                    _selectedIds = [];
+                    ids.forEach(terminateTaskById);
                     updateViews();
-                };
-                const divider = document.createElement('hr');
-                divider.style.cssText = 'margin:2px 0;border-color:#444;';
-                _taskCtxMenu.append(startRestart, divider, closeItem);
-            } else {
-                _taskCtxMenu.append(closeItem);
+                }
             }
-        }
-        document.body.appendChild(_taskCtxMenu);
-
-        _taskCtxListener = (ev) => {
-            if (_taskCtxMenu && !_taskCtxMenu.contains(ev.target)) {
-                closeTaskContextMenu();
-            }
-        };
-        setTimeout(() => window.addEventListener('mousedown', _taskCtxListener, true), 10);
+        ]);
     }
 
     function renderProcessTable(parent, isDetails) {
@@ -372,8 +319,8 @@ function launchTaskManager() {
         cpuItem.onclick = () => { _perfView = 'cpu'; updateViews(); };
         memItem.onclick = () => { _perfView = 'memory'; updateViews(); };
 
-        Widgets.registerTileEffect(cpuItem, { tilt: true, ripple: true, glow: true, liveTilt: true });
-        Widgets.registerTileEffect(memItem, { tilt: true, ripple: true, glow: true, liveTilt: true });
+        Widgets.registerTileEffect(cpuItem);
+        Widgets.registerTileEffect(memItem);
 
         sidebar.append(cpuItem, memItem);
 
@@ -396,7 +343,7 @@ function launchTaskManager() {
                     <div style="font-size:0.7rem;color:#888;">${_cpuCores} Logical processors</div>
                 </div>
                 <div style="text-align:right;">
-                    <div class="gos-taskmgr-graph-value" id="perf-val">${currentVal}%</div>
+                    <div class="gos-taskmgr-graph-value">${currentVal}%</div>
                     <div style="font-size:0.7rem;color:#888;">${currentGhz} GHz</div>
                 </div>
             `;
@@ -405,7 +352,7 @@ function launchTaskManager() {
             graphHeader.innerHTML = `
                 <div class="gos-taskmgr-graph-title" style="font-weight:300;">MEMORY</div>
                 <div style="text-align:right;">
-                    <div class="gos-taskmgr-graph-value" id="perf-val">${usedGB}/${totalMemGB} GB</div>
+                    <div class="gos-taskmgr-graph-value">${usedGB}/${totalMemGB} GB</div>
                     <div style="font-size:0.7rem;color:#888;">${currentVal}% in use</div>
                 </div>
             `;
@@ -460,8 +407,24 @@ function launchTaskManager() {
             ctx.fill();
         }
 
-        win.onResize = draw;
-        setTimeout(draw, 50);
+        graphObserver?.disconnect();
+        graphObserver = new ResizeObserver(draw);
+        graphObserver.observe(canvasContainer);
+        refreshPerformance = () => {
+            const cpu = Math.floor(_perfData.cpu.at(-1));
+            const memory = Math.floor(_perfData.mem.at(-1));
+            const used = (_perfData.mem.at(-1) * totalMemGB / 100).toFixed(1);
+            const usage = used + '/' + totalMemGB + ' GB';
+            cpuItem.lastElementChild.textContent = cpu + '%';
+            memItem.lastElementChild.textContent = usage + ' (' + memory + '%)';
+            const value = graphHeader.querySelector('.gos-taskmgr-graph-value');
+            value.textContent = _perfView === 'cpu' ? cpu + '%' : usage;
+            value.nextElementSibling.textContent = _perfView === 'cpu'
+                ? (_cpuBaseGhz * (0.3 + cpu * 0.007)).toFixed(2) + ' GHz'
+                : memory + '% in use';
+            draw();
+        };
+        refreshPerformance();
     }
 
     function createPerfSidebarItem(title, sub1) {
@@ -501,13 +464,13 @@ function launchTaskManager() {
             _perfData.cpu.shift(); _perfData.cpu.push(nextCPU);
             _perfData.mem.shift(); _perfData.mem.push(nextMEM);
 
-            if (_activeTab === 'performance') {
-                updateViews();
-            }
+            refreshPerformance?.();
         }, 1000);
     }
 
     function stopPerfMonitoring() {
+        graphObserver?.disconnect();
+        refreshPerformance = null;
         if (_perfInterval) { clearInterval(_perfInterval); _perfInterval = null; }
     }
 
@@ -519,18 +482,9 @@ function launchTaskManager() {
         onClose: () => {
             stopPerfMonitoring();
             window.removeEventListener('gos-window-changed', winChangeListener);
-            window.removeEventListener('gos-service-changed', winChangeListener);
+            stopWatchingServices();
         }
     });
 
     switchTab('processes');
 }
-
-AppRegistry.register({
-    id: 'taskmanager',
-    name: 'Task Manager',
-    exe: 'taskmgr.exe',
-    icon: 'ri-dashboard-line',
-    launch: () => launchTaskManager(),
-    desktopShortcut: true
-});

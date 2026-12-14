@@ -60,9 +60,6 @@
     /* Highlighter handles background */
 }
 
-.gos-cp-nav-item:active {
-    transform: scale(0.98);
-}
 
 .gos-cp-content {
     flex: 1;
@@ -98,6 +95,14 @@
     opacity: 0;
 }
 
+.gos-cp-wallpaper-thumb.os-shimmer { opacity: 1; background-color: #343538; }
+.gos-cp-wallpaper-thumb.load-error {
+    background: #313236;
+    font-size: 13px;
+    display: grid;
+    place-items: center;
+}
+
 .gos-cp-wallpaper-thumb.loaded {
     opacity: 1;
 }
@@ -113,7 +118,7 @@
 }
 
 .gos-cp-wallpaper-thumb:active {
-    transform: scale(0.96) !important;
+    filter: brightness(.86);
     /* Force shrink on click */
 }
 

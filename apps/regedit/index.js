@@ -1,6 +1,13 @@
+import { stateElement } from '../../src/shell/AppState';
+import { registry } from '../../src/core/registry';
+import { Widgets } from '../../ui/components/widgets.js';
+import { gosShowContextMenu } from '../../ui/components/popupMenuManager.js';
+import { buildAppMenuBar } from '../../ui/components/menuBar.js';
+import './styles.css';
+
 // ── Registry Editor ──────────────────────────────────────────────────────────
 
-function launchRegistryEditor() {
+export function launchRegistryEditor(wm) {
     const container = document.createElement('div');
     container.className = 'gos-regedit';
 
@@ -99,7 +106,7 @@ function launchRegistryEditor() {
         dataLbl.style.cssText = 'font-size:0.85rem;color:#ccc;padding-top:6px;';
         dataLbl.textContent = 'Value data:';
 
-        let getData = () => dataInput.value;
+        let getData;
         const dataWrap = document.createElement('div');
         dataWrap.style.cssText = 'display:flex;flex-direction:column;gap:6px;';
 
@@ -706,7 +713,7 @@ function launchRegistryEditor() {
         _selectedValueKeys = [];
 
         if (_selectedPath === '') {
-            valuesPanel.innerHTML = '<div style="color:#666;padding:10px;font-size:0.85rem;">Select a key to view its values.</div>';
+            valuesPanel.replaceChildren(stateElement({ icon: 'ri-node-tree', title: 'Select a key', detail: 'Choose a key in the tree to view its values.' }));
             return;
         }
 
@@ -737,7 +744,7 @@ function launchRegistryEditor() {
         }
 
         if (rows.length === 0) {
-            valuesPanel.innerHTML = '<div style="color:#666;padding:10px;font-size:0.85rem;">(No values)</div>';
+            valuesPanel.replaceChildren(stateElement({ icon: 'ri-list-settings-line', title: 'No values', detail: 'Right-click the key to create a value.' }));
             return;
         }
 
@@ -833,12 +840,3 @@ function launchRegistryEditor() {
 
     rebuildTree();
 }
-
-AppRegistry.register({
-    id: 'regedit',
-    name: 'Registry Editor',
-    exe: 'regedit.exe',
-    icon: 'bi-database-fill-gear',
-    launch: () => launchRegistryEditor(),
-    desktopShortcut: true
-});

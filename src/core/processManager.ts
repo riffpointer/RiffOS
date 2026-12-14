@@ -9,7 +9,9 @@ class ProcessManager {
     const app = appRegistry.get(appId);
     if (!app) {
       sysLog.error(`ProcessManager: App "${appId}" not found.`);
-      return null;
+      return windowStore.openWindow({
+        appId, title: 'App unavailable', icon: 'ri-apps-2-line', width: 440, height: 320,
+      });
     }
     return windowStore.openWindow({
       appId: app.id,

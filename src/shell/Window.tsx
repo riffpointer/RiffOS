@@ -1,5 +1,6 @@
 import { Suspense, lazy } from 'preact/compat';
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { AppLoading, AppUnavailable } from './AppState';
+import { useEffect, useErrorBoundary, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { appRegistry } from '../core/appRegistry';
 import { registry } from '../core/registry';
 import { windowStore, type SnapSide, type WindowInstance } from '../core/windowStore';
@@ -10,25 +11,51 @@ interface WindowProps {
 }
 
 export function Window({ win, isActive }: WindowProps) {
+  const root = useRef<HTMLDivElement>(null);
+  const lastRect = useRef(win);
+  const dragging = useRef(false);
+  const content = useRef<HTMLDivElement>(null);
+  const blocked = windowStore.getState().windows.some(w => w.modal && w.parentId === win.id && !w.closing);
+  useLayoutEffect(() => {
+    if (win.content) content.current?.append(win.content);
+  }, [win.content]);
+  useLayoutEffect(() => {
+    const el = root.current;
+    if (!el || !win.minimized) return;
+    const target = document.querySelector(`[data-task="${win.id}"]`)?.getBoundingClientRect();
+    if (!target) return;
+    const dx = target.x + target.width / 2 - el.offsetLeft - el.offsetWidth / 2;
+    const dy = target.y + target.height / 2 - el.offsetTop - el.offsetHeight / 2;
+    el.style.setProperty('--min-transform', `translate(${dx}px,${dy}px) scale(0.01)`);
+  }, [win.minimized]);
+  useLayoutEffect(() => {
+    const prev = lastRect.current;
+    lastRect.current = win;
+    const el = root.current;
+    if (!el || dragging.current || win.minimized || win.closing || innerWidth <= 720) return;
+    if (prev.snap === win.snap && prev.maximized === win.maximized) return;
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const dx = prev.x - win.x + (prev.width - win.width) / 2;
+    const dy = prev.y - win.y + (prev.height - win.height) / 2;
+    const animation = el.animate([
+      { transform: `translate(${dx}px, ${dy}px) scale(${prev.width / win.width}, ${prev.height / win.height})` },
+      { transform: 'none' },
+    ], { duration: 240, easing: 'cubic-bezier(.2,.72,.25,1)' });
+    return () => animation.cancel();
+  }, [win.snap, win.maximized, win.minimized, win.closing, win.x, win.y, win.width, win.height]);
+
   const [snapPreview, setSnapPreview] = useState<SnapSide>('none');
   const [showSplash, setShowSplash] = useState(() =>
     registry.get('Software.GlitterOS.Personalization.ShowSplash', false)
   );
   const sysPopRef = useRef<HTMLDivElement>(null);
-  const dragRef = useRef<{
-    startX: number;
-    startY: number;
-    origX: number;
-    origY: number;
-    origW: number;
-    origH: number;
-  } | null>(null);
-
   const appDef = appRegistry.get(win.appId);
+  const [failure, resetFailure] = useErrorBoundary();
+  const [attempt, setAttempt] = useState(0);
   const LazyApp = useMemo(() => {
     if (!appDef) return null;
     return lazy(appDef.loader);
-  }, [win.appId]);
+  }, [appDef, attempt]);
 
   useEffect(() => {
     if (!showSplash) return;
@@ -57,34 +84,9 @@ export function Window({ win, isActive }: WindowProps) {
     const target = e.currentTarget as HTMLElement;
     target.setPointerCapture(e.pointerId);
 
-    let startWinX = win.x;
-    let startWinY = win.y;
-    let startWinW = win.width;
-
-    if (win.maximized || win.snap !== 'none') {
-      const r = win.restoreRect ?? { x: e.clientX - 200, y: 40, width: 760, height: 520 };
-      startWinX = Math.max(0, Math.min(window.innerWidth - r.width, e.clientX - r.width / 2));
-      startWinY = Math.max(36, e.clientY - 18);
-      startWinW = r.width;
-      windowStore.updateWindowRect(win.id, {
-        x: startWinX,
-        y: startWinY,
-        width: r.width,
-        height: r.height,
-        maximized: false,
-        snap: 'none',
-        restoreRect: undefined,
-      });
-    }
-
-    dragRef.current = {
-      startX: e.clientX,
-      startY: e.clientY,
-      origX: startWinX,
-      origY: startWinY,
-      origW: startWinW,
-      origH: win.height,
-    };
+    let originX = win.x;
+    let originY = win.y;
+    let restore = win.maximized || win.snap !== 'none';
 
     const snappingEnabled =
       registry.get('Software.GlitterOS.System.WindowSnapping', true) &&
@@ -92,14 +94,22 @@ export function Window({ win, isActive }: WindowProps) {
     let currentSnap: SnapSide = 'none';
 
     const onMove = (ev: PointerEvent) => {
-      if (!dragRef.current) return;
-      const dx = ev.clientX - dragRef.current.startX;
-      const dy = ev.clientY - dragRef.current.startY;
-      const nextX = dragRef.current.origX + dx;
-      const nextY = Math.max(36, dragRef.current.origY + dy);
-      windowStore.updateWindowRect(win.id, { x: nextX, y: nextY });
+      const dx = ev.clientX - e.clientX;
+      const dy = ev.clientY - e.clientY;
+      dragging.current = true;
+      if (restore) {
+        if (Math.abs(dx) + Math.abs(dy) < 4) return;
+        const r = win.restoreRect ?? { width: 760, height: 520 };
+        originX = e.clientX - r.width * (e.clientX - win.x) / win.width;
+        originY = e.clientY - 16;
+        windowStore.updateWindowRect(win.id, {
+          width: r.width, height: r.height, maximized: false, snap: 'none', restoreRect: undefined,
+        });
+        restore = false;
+      }
+      windowStore.updateWindowRect(win.id, { x: originX + dx, y: originY + dy });
 
-      if (snappingEnabled) {
+      if (snappingEnabled && !win.noControls && !win.noResize) {
         if (ev.clientY <= 44) currentSnap = 'max';
         else if (ev.clientX <= 16) currentSnap = 'left';
         else if (ev.clientX >= window.innerWidth - 16) currentSnap = 'right';
@@ -109,11 +119,12 @@ export function Window({ win, isActive }: WindowProps) {
     };
 
     const onUp = () => {
-      dragRef.current = null;
+      dragging.current = false;
       setSnapPreview('none');
       if (currentSnap !== 'none') {
         windowStore.snapWindow(win.id, currentSnap);
       }
+      windowStore.persistSession();
       target.removeEventListener('pointermove', onMove);
       target.removeEventListener('pointerup', onUp);
       target.removeEventListener('pointercancel', onUp);
@@ -141,6 +152,7 @@ export function Window({ win, isActive }: WindowProps) {
     };
 
     const onUp = () => {
+      windowStore.persistSession();
       target.removeEventListener('pointermove', onMove);
       target.removeEventListener('pointerup', onUp);
       target.removeEventListener('pointercancel', onUp);
@@ -151,20 +163,14 @@ export function Window({ win, isActive }: WindowProps) {
     target.addEventListener('pointercancel', onUp);
   };
 
-  const snapStyle =
-    snapPreview === 'max'
-      ? { left: '0px', top: '36px', width: '100vw', height: 'calc(100vh - 76px)' }
-      : snapPreview === 'left'
-      ? { left: '0px', top: '36px', width: '50vw', height: 'calc(100vh - 76px)' }
-      : snapPreview === 'right'
-      ? { left: '50vw', top: '36px', width: '50vw', height: 'calc(100vh - 76px)' }
-      : null;
-
   return (
     <>
-      {snapStyle && <div class="os-snap-preview" style={snapStyle} />}
+      {snapPreview !== 'none' && (
+        <div key={snapPreview} class={`os-snap-preview ${snapPreview}`} style={{ zIndex: win.zIndex - 1 }} />
+      )}
       <div
-        class={`os-window ${isActive ? 'active' : ''} ${win.minimized ? 'minimized' : ''} ${win.maximized ? 'maximized' : ''} ${
+        ref={root} id={win.id}
+        class={`os-window gos-window ${win.closing ? 'closing' : ''} ${isActive ? 'active' : ''} ${win.minimized ? 'minimized' : ''} ${win.maximized ? 'maximized' : ''} ${
           win.snap !== 'none' ? 'snapped' : ''
         }`}
         style={{
@@ -181,7 +187,9 @@ export function Window({ win, isActive }: WindowProps) {
         <div
           class="os-window-titlebar"
           onPointerDown={onTitlePointerDown}
-          onDblClick={() => windowStore.toggleMaximize(win.id)}
+          onDblClick={e => {
+            if (innerWidth > 720 && !(e.target as HTMLElement).closest('button')) windowStore.toggleMaximize(win.id);
+          }}
           onContextMenu={(e) => {
             e.preventDefault();
             openSysMenu(e.clientX, e.clientY);
@@ -190,8 +198,8 @@ export function Window({ win, isActive }: WindowProps) {
           <div class="os-window-title">
             <button
               type="button"
-              style={{ background: 'none', border: 'none', padding: '0 4px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center' }}
-              title="Window Menu"
+              style={{ background: 'none', border: 'none', flexShrink: 0, padding: '0 4px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center' }}
+              class="gos-win-icon" title="Window Menu"
               onClick={(e) => {
                 e.stopPropagation();
                 const r = e.currentTarget.getBoundingClientRect();
@@ -200,12 +208,13 @@ export function Window({ win, isActive }: WindowProps) {
             >
               <i class={win.icon} style={{ color: appDef?.color }} />
             </button>
-            <span>{win.title}</span>
+            <span class="gos-win-title">{win.title}</span>
           </div>
           <div class="os-window-controls">
+            {!win.noControls && <>
             <button
               type="button"
-              class="os-win-ctrl"
+              class="os-win-ctrl gos-win-btn"
               title="Minimize"
               onClick={() => windowStore.minimizeWindow(win.id)}
             >
@@ -213,15 +222,16 @@ export function Window({ win, isActive }: WindowProps) {
             </button>
             <button
               type="button"
-              class="os-win-ctrl"
+              class="os-win-ctrl gos-win-btn"
               title={win.maximized ? 'Restore' : 'Maximize'}
               onClick={() => windowStore.toggleMaximize(win.id)}
             >
               <i class={win.maximized ? 'ri-checkbox-multiple-blank-line' : 'ri-checkbox-blank-line'} />
             </button>
+            </>}
             <button
               type="button"
-              class="os-win-ctrl close"
+              class="os-win-ctrl gos-win-btn close gos-win-btn-close"
               title="Close"
               onClick={() => windowStore.closeWindow(win.id)}
             >
@@ -230,43 +240,33 @@ export function Window({ win, isActive }: WindowProps) {
           </div>
         </div>
 
-        <div class="os-window-body" style={{ position: 'relative' }}>
-          {showSplash && (
-            <div
-              style={{
-                position: 'absolute',
-                inset: 0,
-                zIndex: 20,
-                background: appDef?.color || 'var(--accent)',
-                display: 'grid',
-                placeItems: 'center',
-                color: '#fff',
-              }}
-            >
-              <i class={win.icon} style={{ fontSize: '48px' }} />
-            </div>
-          )}
-          {LazyApp ? (
-            <Suspense
-              fallback={
-                <div style={{ padding: '24px', color: 'var(--text-muted)', fontSize: '13px' }}>
-                  Loading {win.title}...
-                </div>
-              }
-            >
-              <LazyApp winId={win.id} args={win.args} />
-            </Suspense>
-          ) : (
-            <div style={{ padding: '20px' }}>Unknown app: {win.appId}</div>
-          )}
+        <div ref={content} class="os-window-body gos-win-body" style={{ position: 'relative' }}>
+          {win.content ? null : failure ? (
+            <AppUnavailable win={win} retry={() => {
+              setAttempt(n => n + 1);
+              resetFailure();
+            }} />
+          ) : LazyApp ? (
+            <>
+              {showSplash && <AppLoading win={win} />}
+              <Suspense fallback={showSplash ? null : <AppLoading win={win} />}>
+                <LazyApp winId={win.id} args={win.args} />
+              </Suspense>
+            </>
+          ) : <AppUnavailable win={win} />}
         </div>
 
+        {win.footer && <div class="gos-win-footer">{win.footer}</div>}
+        {blocked && <div class="gos-modal-shim" onPointerDown={e => { e.stopPropagation(); windowStore.focusWindow(win.id); }} />}
+        {!win.noResize && !win.maximized && win.snap === 'none' && <>
         <div class="os-resize-r" onPointerDown={startResize('r')} />
         <div class="os-resize-b" onPointerDown={startResize('b')} />
         <div class="os-resize-rb" onPointerDown={startResize('rb')} />
+        </>}
       </div>
 
       <div ref={sysPopRef} class="os-popover-menu" {...({ popover: 'auto' } as Record<string, unknown>)}>
+        {!win.noControls && <>
         <button
           type="button"
           class="os-menu-item"
@@ -298,7 +298,7 @@ export function Window({ win, isActive }: WindowProps) {
         >
           <i class="ri-checkbox-blank-line" /> Maximize
         </button>
-        <div class="os-menu-sep" />
+        <div class="os-menu-sep" /></>}
         <button
           type="button"
           class="os-menu-item danger"

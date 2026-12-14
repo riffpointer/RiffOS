@@ -1,8 +1,13 @@
+import { fs } from '../../src/core/fileSystem';
+import { SyntaxHighlighter } from '../../core/services/syntaxHighlighter.js';
+import './styles.css';
+
 /**
  * MS-DOS Style Editor (EDIT.COM clone) for glitterOS
  */
 
-function launchEdit(filePath = null, parentContainer = null, onExit = null) {
+/** @param {string | null} [filePath] */
+export function launchEdit(wm, filePath = null, parentContainer = null, onExit = null) {
     const container = document.createElement('div');
     container.className = 'gos-edit';
     container.tabIndex = 0;
@@ -23,6 +28,7 @@ function launchEdit(filePath = null, parentContainer = null, onExit = null) {
     let _isDirty = false;
     let _oldContent = null;
     let _targetWin = null;
+    let originalOnClose;
     let _activeHighlighter = null;
 
     // ── Components ──────────────────────────────────────────────────────────
@@ -594,10 +600,13 @@ function launchEdit(filePath = null, parentContainer = null, onExit = null) {
                 const titleText = _targetWin.title;
                 _targetWin.element.querySelector('.gos-win-title').textContent = titleText;
             }
+            if (_targetWin) _targetWin.onClose = originalOnClose;
+            window.removeEventListener('mousedown', onMouseDown);
             if (onExit) onExit();
         } else {
             // Need a hard force skip past the onClose hook we injected, so unbind it locally first.
             if (winObj) {
+                window.removeEventListener('mousedown', onMouseDown);
                 winObj.onClose = null;
                 wm.closeWindow(winObj.id);
             }
@@ -776,7 +785,7 @@ function launchEdit(filePath = null, parentContainer = null, onExit = null) {
         syntaxLayer.scrollLeft = textarea.scrollLeft;
         scheduleCursorRefresh();
     });
-    document.addEventListener('selectionchange', () => {
+    textarea.addEventListener('selectionchange', () => {
         if (document.activeElement === textarea) scheduleCursorRefresh();
     });
 
@@ -802,6 +811,20 @@ function launchEdit(filePath = null, parentContainer = null, onExit = null) {
 
         if (e.target === textarea && e.key === 'Tab') return;
 
+        if (e.key.length === 1 && !e.ctrlKey && (e.altKey || _activeMenuIdx !== -1)) {
+            const key = e.key.toLowerCase();
+            const menu = menuElements.findIndex(m => m.textContent.trim()[0].toLowerCase() === key);
+            const item = menuItemsData[_activeMenuIdx]?.find(i => i.label[0].toLowerCase() === key);
+            if (e.altKey && menu >= 0 || _activeItemIdx === -1 && menu >= 0) {
+                _activeMenuIdx = menu;
+                _activeItemIdx = 0;
+                highlightMenu();
+            } else if (item) item.action();
+            else return;
+            e.preventDefault();
+            e.stopPropagation();
+            return;
+        }
         if (e.key === 'Alt') {
             e.preventDefault();
             if (_activeMenuIdx === -1) {
@@ -908,7 +931,7 @@ function launchEdit(filePath = null, parentContainer = null, onExit = null) {
         };
     } else if (_targetWin) {
         // If inline, we need to clean up when the parent window closes
-        const originalOnClose = _targetWin.onClose;
+        originalOnClose = _targetWin.onClose;
         _targetWin.onClose = () => {
             if (_isDirty) {
                 exitEditor();
@@ -922,14 +945,3 @@ function launchEdit(filePath = null, parentContainer = null, onExit = null) {
 
     return winObj;
 }
-
-AppRegistry.register({
-    id: 'edit',
-    name: 'Editor',
-    exe: 'edit.exe',
-    icon: 'bi-pencil-square',
-    launch: (path) => launchEdit(path),
-    desktopShortcut: false,
-    acceptsFiles: true,
-    supportedExtensions: ['txt', 'md', 'js', 'css', 'json', 'bat', 'smc']
-});

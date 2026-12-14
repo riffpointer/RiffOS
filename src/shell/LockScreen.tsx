@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
-import { windowStore, useWindowStore } from '../core/windowStore';
+import { wallpaperUrl, windowStore, useWindowStore } from '../core/windowStore';
 
 export function LockScreen() {
   const state = useWindowStore();
@@ -44,7 +44,7 @@ export function LockScreen() {
 
   if (!state.locked) return null;
 
-  const wp = state.lockWallpaper || state.wallpaper || 'res/wall.webp';
+  const wp = wallpaperUrl(state.lockWallpaper || state.wallpaper);
 
   const onPointerDown = (e: PointerEvent) => {
     const startY = e.clientY;

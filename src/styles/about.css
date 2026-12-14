@@ -1,0 +1,41 @@
+﻿dialog.os-about {
+  width: 346px;
+  text-align: center;
+  color: #f4f5f6;
+  background: #202124;
+  border: 1px solid #505157;
+  box-shadow: 0 15px 56px #0009;
+  overflow: auto;
+}
+.os-about[open] { animation: about-land 260ms cubic-bezier(.16,.78,.21,1); }
+@keyframes about-land {
+  from { opacity: 0; transform: scale(1.03); }
+  to { opacity: 1; transform: scale(1); }
+}
+.os-about .os-about-close {
+  position: absolute;
+  top: 0;
+  right: 0;
+  height: 32px;
+  width: 46px;
+  border: 0;
+  background: transparent;
+}
+.os-about .os-about-close:hover { background: #db3445; }
+.os-about-main { padding: 48px 20px 32px; }
+.os-about h1 { display: flex; justify-content: center; align-items: center; gap: 10px; font-size: 32px; font-weight: 500; margin: 0; letter-spacing: -.9px; }
+.os-about h1 i { color: #79c9ff; font-size: 38px; font-weight: normal; }
+.os-about p { color: #bfc1c6; font-size: 13px; margin: 6px 0 26px; }
+.os-about nav { display: flex; justify-content: center; gap: 22px; }
+.os-about nav :is(a,button), .os-about-back {
+  border: 0;
+  background: none;
+  padding: 4px;
+  color: #91cef9;
+  font-size: 13px;
+  text-decoration: none;
+}
+.os-about nav :is(a,button):hover, .os-about-back:hover { text-decoration: underline; color: white; }
+.os-about.os-docs { width: 640px; text-align: left; padding: 14px 22px 20px; }
+.os-docs .md-body { max-height: 68dvh; overflow: auto; margin-top: 12px; font-size: 13px; }
+@media (prefers-reduced-motion: reduce) { .os-about[open] { animation: none; } }

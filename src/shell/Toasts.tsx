@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { eventBus } from '../core/eventBus';
 import { notificationService, type NotificationItem } from '../core/notificationService';
 
@@ -11,10 +11,52 @@ export function Toasts() {
     });
   }, []);
 
+  const stack = useRef<HTMLDivElement>(null);
+  const previous = useRef(new Map<HTMLElement, number>());
+  useLayoutEffect(() => {
+    const root = stack.current;
+    if (!root) { previous.current.clear(); return; }
+    const layout = () => {
+      const cards = Array.from(root.children) as HTMLElement[];
+      const height = root.clientHeight;
+      let used = 0;
+      const overflow = cards.findIndex(card => {
+        used += card.offsetHeight + 8;
+        return used - 8 > height;
+      });
+      const shift = Math.min(32, height / 2 / (cards.length - overflow));
+      const positions = new Map<HTMLElement, number>();
+      cards.forEach((card, index) => {
+        const stacked = overflow >= 0 && index >= overflow;
+        const depth = stacked ? cards.length - index - 1 : 0;
+        Object.assign(card.style, {
+          position: stacked ? 'absolute' : 'relative',
+          width: '100%', bottom: stacked ? depth * shift + 'px' : '',
+          zIndex: stacked ? String(2000 - depth) : '',
+          visibility: depth > 20 ? 'hidden' : '',
+        });
+      });
+      for (const card of cards) {
+        const top = card.offsetTop;
+        positions.set(card, top);
+        const last = previous.current.get(card);
+        if (last !== undefined && last !== top) {
+          card.animate([{ transform: `translateY(${last - top}px)` }, { transform: 'none' }],
+            { duration: 350, easing: 'cubic-bezier(.1,.9,.2,1)' });
+        }
+      }
+      previous.current = positions;
+    };
+    layout();
+    const observer = new ResizeObserver(layout);
+    observer.observe(root);
+    return () => observer.disconnect();
+  }, [toasts]);
+
   if (toasts.length === 0) return null;
 
   return (
-    <div class="os-toast-stack" aria-live="polite">
+    <div ref={stack} class="os-toast-stack" aria-live="polite">
       {toasts.map((t) => (
         <div key={t.id} class="os-toast">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>

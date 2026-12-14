@@ -2,7 +2,7 @@ import { useRef, useState } from 'preact/hooks';
 import { appRegistry } from '../core/appRegistry';
 import { fs } from '../core/fileSystem';
 import { processManager } from '../core/processManager';
-import { windowStore, useWindowStore } from '../core/windowStore';
+import { wallpaperUrl, windowStore, useWindowStore } from '../core/windowStore';
 
 export function Desktop() {
   const state = useWindowStore();
@@ -114,7 +114,7 @@ export function Desktop() {
     <>
       <div
         class="os-wallpaper"
-        style={{ backgroundImage: `url("${state.wallpaper || 'res/wall.webp'}")` }}
+        style={{ backgroundImage: `url("${wallpaperUrl(state.wallpaper)}")` }}
       />
 
       <main
@@ -151,9 +151,9 @@ export function Desktop() {
               }}
             >
               <i
-                class={app.icon}
+                class={app.icon.replace(/-line$/, '-fill')}
                 style={{
-                  color: '#ffffff',
+                  color: app.color,
                   fontSize: iconSize === 'large' ? '2.2rem' : '1.85rem',
                 }}
               />

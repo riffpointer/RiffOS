@@ -45,12 +45,10 @@
   --shadow-popover: 2px 2px 12px rgba(0, 0, 0, 0.55);
   --glass-blur: blur(48px) saturate(180%) brightness(0.9);
   --font-sans: 'Segoe UI', 'Open Sans', -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
-  --font-mono: 'Cascadia Code', 'Inconsolata', Consolas, monospace;
+  --font-mono: Consolas, 'Cascadia Code', 'Inconsolata', monospace;
+  --font-family: var(--font-sans);
+  --font-family-mono: var(--font-mono);
 
-  --scrollbar-track: #1a1a1a;
-  --scrollbar-thumb: #4a4a4a;
-  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
-  scrollbar-width: thin;
   accent-color: var(--accent);
 }
 
@@ -60,22 +58,6 @@
 
 :root[data-theme="light"] {
   color-scheme: light;
-}
-
-@supports not (scrollbar-color: auto) {
-  * {
-    scrollbar-width: auto;
-  }
-  ::-webkit-scrollbar {
-    width: 8px;
-    height: 8px;
-  }
-  ::-webkit-scrollbar-track {
-    background: var(--scrollbar-track);
-  }
-  ::-webkit-scrollbar-thumb {
-    background: var(--scrollbar-thumb);
-  }
 }
 
 *,

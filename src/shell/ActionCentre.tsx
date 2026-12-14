@@ -1,3 +1,4 @@
+import { AppState } from './AppState';
 import { useEffect, useState } from 'preact/hooks';
 import { eventBus } from '../core/eventBus';
 import { notificationService, type NotificationItem } from '../core/notificationService';
@@ -46,7 +47,16 @@ export function ActionCentre() {
           <button
             type="button"
             style={{ background: 'none', border: 'none', color: 'var(--accent)', fontSize: '0.78rem', cursor: 'pointer', padding: 0 }}
-            onClick={() => notificationService.clearAll()}
+            disabled={!items.length}
+            onClick={async e => {
+              const cards = Array.from(e.currentTarget.closest('aside')!.querySelectorAll('[data-notification]')).reverse();
+              const snapshot = [...items];
+              await Promise.allSettled(cards.map((card, index) => card.animate(
+                [{ transform: 'translateX(0)', opacity: 1 }, { transform: 'translateX(110%)', opacity: 0 }],
+                { duration: 250, delay: index * 10, fill: 'forwards', easing: 'ease-in' }
+              ).finished));
+              notificationService.clearAll(snapshot.map(item => item.id));
+            }}
           >
             Clear all
           </button>
@@ -77,13 +87,12 @@ export function ActionCentre() {
           )}
 
           {items.length === 0 ? (
-            <div style={{ textAlign: 'center', color: '#888', padding: '36px 12px', fontSize: '13px' }}>
-              No new notifications
-            </div>
+            <AppState icon="ri-notification-3-line" title="No new notifications"
+              detail={svcEnabled ? 'Updates from your apps will appear here.' : 'Restart the notification service to receive updates.'} />
           ) : (
             items.map((n) => (
               <div
-                key={n.id}
+                key={n.id} data-notification={n.id}
                 style={{
                   padding: '10px 12px',
                   background: 'rgba(255, 255, 255, 0.06)',

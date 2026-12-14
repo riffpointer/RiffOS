@@ -192,7 +192,7 @@ class VirtualFileSystem {
     return this.resolve(path).node !== null;
   }
 
-  ls(path: string = this.currentDir): { ok: boolean; items?: FSStat[]; error?: string } {
+  ls(path: string = this.currentDir): { ok: boolean; items?: FSStat[]; entries?: FSStat[]; error?: string } {
     const { node, normPath } = this.resolve(path);
     if (!node) return { ok: false, error: `Path not found: ${path}` };
     if (node.type !== 'dir' || !node.children) return { ok: false, error: `Not a directory: ${path}` };
@@ -210,7 +210,7 @@ class VirtualFileSystem {
       if (a.type !== b.type) return a.type === 'dir' ? -1 : 1;
       return a.name.localeCompare(b.name);
     });
-    return { ok: true, items };
+    return { ok: true, items, entries: items };
   }
 
   cat(path: string): { ok: boolean; content?: string; error?: string } {
@@ -312,6 +312,11 @@ class VirtualFileSystem {
     if (destResolved.node && destResolved.node.type === 'dir') {
       destNorm = destNorm.endsWith('\\') ? `${destNorm}${src.node.name}` : `${destNorm}\\${src.node.name}`;
     }
+    const source = this.normalizePath(srcPath).toLowerCase();
+    const dest = destNorm.toLowerCase();
+    if (dest === source || dest.startsWith(source + '\\')) {
+      return { ok: false, error: 'Invalid destination' };
+    }
     const finalDest = this.resolve(destNorm);
     if (!finalDest.parent || !finalDest.parent.children) {
       return { ok: false, error: `Destination parent not found: ${destPath}` };
@@ -335,6 +340,11 @@ class VirtualFileSystem {
     const destResolved = this.resolve(destNorm);
     if (destResolved.node && destResolved.node.type === 'dir') {
       destNorm = destNorm.endsWith('\\') ? `${destNorm}${src.node.name}` : `${destNorm}\\${src.node.name}`;
+    }
+    const source = this.normalizePath(srcPath).toLowerCase();
+    const dest = destNorm.toLowerCase();
+    if (dest === source || dest.startsWith(source + '\\')) {
+      return { ok: false, error: 'Invalid destination' };
     }
     const finalDest = this.resolve(destNorm);
     if (!finalDest.parent || !finalDest.parent.children) {

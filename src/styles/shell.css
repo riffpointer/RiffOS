@@ -16,62 +16,23 @@
   z-index: 0;
 }
 
-/* Win10 Tile Glow & Ripple */
-@keyframes win10-ripple {
-  0% {
-    transform: translate(-50%, -50%) scale(0.3);
-    opacity: 0.6;
-  }
-  100% {
-    transform: translate(-50%, -50%) scale(3);
-    opacity: 0;
-  }
-}
-
-.win10-tile-ripple {
-  position: absolute;
-  width: 90px;
-  height: 90px;
-  border-radius: 50%;
-  background: radial-gradient(circle, rgba(255, 255, 255, 0.45) 0%, transparent 70%);
-  filter: blur(6px);
-  pointer-events: none;
-  z-index: 2;
-  animation: win10-ripple 0.55s ease-out forwards;
-}
-
+/* Pointer feedback is painted outside normal layout. */
 .win10-tile {
   position: relative;
   overflow: hidden;
-  transform-style: preserve-3d;
-  transition: transform 0.12s ease, background-color 0.12s ease, border-color 0.12s ease;
+  isolation: isolate;
 }
-
 .win10-tile::before {
   content: '';
   position: absolute;
-  width: 110px;
-  height: 110px;
-  border-radius: 50%;
-  background: radial-gradient(circle, rgba(255, 255, 255, 0.18) 0%, transparent 70%);
-  filter: blur(8px);
-  transform: translate(-50%, -50%);
-  left: var(--glow-x, 50%);
-  top: var(--glow-y, 50%);
-  opacity: 0;
-  transition: opacity 0.15s ease;
+  inset: 0;
+  background: radial-gradient(90px circle at var(--glow-x, 50%) var(--glow-y, 50%), #ffffff26, transparent);
   pointer-events: none;
-  z-index: 0;
+  opacity: 0;
+  transition: opacity 180ms ease-out;
 }
-
-.win10-tile:hover::before {
-  opacity: 1;
-}
-
-.win10-tile > * {
-  position: relative;
-  z-index: 1;
-}
+.win10-tile:hover::before { opacity: .68; }
+.win10-tile:active::before { opacity: 1; transition: none; }
 
 /* Top Menubar */
 .os-menubar {
@@ -484,18 +445,20 @@
 /* Floating Toasts */
 .os-toast-stack {
   position: fixed;
-  right: 14px;
-  bottom: 52px;
+  right: 12px;
+  top: 46px;
+  bottom: 50px;
   z-index: 4000;
   display: flex;
   flex-direction: column;
   gap: 8px;
-  width: 330px;
-  max-width: calc(100vw - 28px);
+  width: 320px;
+  max-width: calc(100vw - 24px);
   pointer-events: none;
 }
 
 .os-toast {
+  flex-shrink: 0;
   pointer-events: auto;
   padding: 12px 14px;
   border-radius: 0;
@@ -611,3 +574,13 @@ dialog.os-dialog::backdrop {
 .os-input:focus {
   border-color: var(--accent);
 }
+
+.picker-context { position: fixed; }
+.os-root.switching > :is(.os-taskbar, .os-menubar) {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .3s ease;
+}
+
+.os-action-centre.open ~ .os-toast-stack { display: none; }
+.os-action-centre [data-notification] { flex-shrink: 0; }

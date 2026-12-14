@@ -1,6 +1,15 @@
+import { registry } from '../../src/core/registry';
+import { fs } from '../../src/core/fileSystem';
+import { notificationService as NotificationService } from '../../src/core/notificationService';
+import { smcBuiltins as SmcBuiltins, SmcInterpreter } from '../../src/core/smcBridge';
+import { SystemExec } from '../../src/core/appServices';
+import { Widgets } from '../../ui/components/widgets.js';
+import './styles.css';
+
 // ── glitterOS Command Prompt — Windows CMD style ──────────────────────────────
 
-function launchCommandPrompt(autoRun = null, isBoot = false) {
+/** @param {unknown} autoRun */
+export function launchCommandPrompt(wm, autoRun = null, isBoot = false) {
     // Container
     const container = document.createElement('div');
     container.className = 'gos-cmd';
@@ -695,8 +704,9 @@ function launchCommandPrompt(autoRun = null, isBoot = false) {
         },
         cp(args) { CMDS.copy(args); },
         cat(args) { CMDS.type(args); },
-        edit(args) {
-            launchEdit(args[0], container, () => {
+        async edit(args) {
+            const { launchEdit } = await import('../edit/index.js');
+            launchEdit(wm, args[0], container, () => {
                 setTimeout(() => hiddenInput.focus(), 50);
                 refreshActiveLine();
             });
@@ -966,8 +976,8 @@ function launchCommandPrompt(autoRun = null, isBoot = false) {
         const possiblePaths = [
             cmd,
             cmd + '.exe',
-            'C:\\glitterOS\\System\\' + cmd,
-            'C:\\glitterOS\\System\\' + cmd + '.exe'
+            'C:\\RiffOS\\System\\' + cmd,
+            'C:\\RiffOS\\System\\' + cmd + '.exe'
         ];
 
         for (const p of possiblePaths) {
@@ -985,7 +995,7 @@ function launchCommandPrompt(autoRun = null, isBoot = false) {
         );
     }
 
-    async function validateSingle(raw) {
+    function validateSingle(raw) {
         const line = raw.trim();
         if (!line) return true;
         const tokens = robustTokenize(line);
@@ -999,8 +1009,8 @@ function launchCommandPrompt(autoRun = null, isBoot = false) {
         const candidates = [
             cmd,
             cmd + '.exe',
-            'C:\\glitterOS\\System\\' + cmd,
-            'C:\\glitterOS\\System\\' + cmd + '.exe'
+            'C:\\RiffOS\\System\\' + cmd,
+            'C:\\RiffOS\\System\\' + cmd + '.exe'
         ];
         return candidates.some(p => fs.exists(p));
     }
@@ -1190,7 +1200,7 @@ function launchCommandPrompt(autoRun = null, isBoot = false) {
                 tokenize: robustTokenize,
                 evaluateCondition: executeCondition,
                 executeCommand: (line, lineNum) => executeCommandLine(line),
-                fs: window.fs,
+                fs,
                 builtins: activeBuiltins,
                 filename: scriptPath || 'interactive',
                 onFlags: (flags) => {
@@ -1242,6 +1252,10 @@ function launchCommandPrompt(autoRun = null, isBoot = false) {
     // ── Input dispatch ────────────────────────────────────────────────────────
     async function dispatch(raw, options = {}) {
         if (!raw.trim()) return;
+        if (splitTopLevelPipes(raw).length > 1 || splitByOperator(raw, '||').length > 1 ||
+            splitByOperator(raw, '&&').length > 1 || /^if\s+.*\bthen\b/i.test(raw)) {
+            return executeCommandLine(raw);
+        }
         await executeScriptContent(raw, null, options);
     }
 
@@ -1588,14 +1602,3 @@ function launchCommandPrompt(autoRun = null, isBoot = false) {
 
     setTimeout(() => hiddenInput.focus(), 100);
 }
-
-AppRegistry.register({
-    id: 'cmd',
-    name: 'Command Prompt',
-    exe: 'cmd.exe',
-    icon: 'ri-terminal-box-line',
-    launch: (autoRun) => launchCommandPrompt(autoRun),
-    acceptsFiles: true,
-    supportedExtensions: ['smc'],
-    desktopShortcut: true
-});

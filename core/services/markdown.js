@@ -1,3 +1,4 @@
+import { SyntaxHighlighter } from './syntaxHighlighter';
 const Markdown = (() => {
 
 function esc(s){
@@ -190,4 +191,4 @@ return { render };
 
 })();
 
-window.Markdown = Markdown;
+export { Markdown };

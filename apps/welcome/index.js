@@ -1,6 +1,8 @@
+
+
 // ── glitterOS Widget Gallery ──────────────────────────────────────────────────
 
-function launchWidgetGallery() {
+export function launchWidgetGallery(wm) {
     const container = document.createElement('div');
     container.className = 'gos-app-padded h-100 overflow-auto';
     container.style.backgroundColor = '#1e1e1e';
@@ -113,12 +115,3 @@ function launchWidgetGallery() {
         height: 520
     });
 }
-
-AppRegistry.register({
-    id: 'widgetgallery',
-    name: 'Widget Gallery',
-    exe: 'widgetgallery.exe',
-    icon: 'ri-magic-line',
-    launch: () => launchWidgetGallery(),
-    desktopShortcut: true
-});

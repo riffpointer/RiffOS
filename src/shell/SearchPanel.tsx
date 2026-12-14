@@ -1,3 +1,4 @@
+import { AppState } from './AppState';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { appRegistry } from '../core/appRegistry';
 import { processManager } from '../core/processManager';
@@ -45,7 +46,8 @@ export function SearchPanel() {
 
   useEffect(() => {
     if (state.searchOpen) {
-      setQuery('');
+      setQuery(state.searchText ?? '');
+      if (state.searchText) windowStore.setPartial({ searchText: undefined });
       setSelectedIdx(0);
       setTimeout(() => inputRef.current?.focus(), 20);
     }
@@ -68,11 +70,11 @@ export function SearchPanel() {
         <div style={{ padding: '14px 18px 8px', fontSize: '0.75rem', fontWeight: 600, color: 'rgba(255,255,255,0.65)', textTransform: 'uppercase', letterSpacing: '0.8px' }}>
           APPS
         </div>
-        <div style={{ flex: 1, overflowY: 'auto', padding: '0 8px 8px', scrollbarColor: 'rgba(255,255,255,0.22) transparent' }}>
+        <div style={{ flex: 1, overflowY: 'auto', padding: '0 8px 8px' }}>
           {apps.length === 0 ? (
-            <div style={{ padding: '24px', textAlign: 'center', color: '#888', fontSize: '13px' }}>
-              No matching apps
-            </div>
+            <AppState icon="ri-search-eye-line" title="No matching apps" detail="Try a shorter name or search by executable.">
+              <button class="os-btn" onClick={() => { setQuery(''); inputRef.current?.focus(); }}>Clear search</button>
+            </AppState>
           ) : (
             apps.map((app, idx) => (
               <button
@@ -84,7 +86,7 @@ export function SearchPanel() {
                 onClick={() => launch(app.id)}
                 onMouseEnter={() => setSelectedIdx(idx)}
               >
-                <i class={app.icon} style={{ color: '#fff', fontSize: '1.15rem' }} />
+                <i class={app.icon} style={{ color: app.color, fontSize: '1.15rem' }} />
                 <span style={{ fontWeight: 400 }}>{app.name}</span>
               </button>
             ))
@@ -115,7 +117,7 @@ export function SearchPanel() {
               fontSize: '13px',
               color: focused ? '#111111' : '#ffffff',
             }}
-            placeholder="Type here to search"
+            placeholder="Search RiffOS"
             value={query}
             onFocus={() => setFocused(true)}
             onBlur={() => setFocused(false)}

@@ -1,15 +1,22 @@
 /**
  * Popup Menu Manager - Standardized menu system for glitterOS
  */
-const PopupMenuManager = (() => {
+import { AppRegistry, showOpenWithDialog } from '../../src/core/appServices';
+import { eventBus as glidBus } from '../../src/core/eventBus';
+export const PopupMenuManager = (() => {
     let _activeMenus = [];
     let _outerClickListener = null;
     let _activeSubmenu = null;
 
+    function onEscape(event) {
+        if (event.key === 'Escape') _closeAll();
+    }
+
     function _closeAll() {
+        window.removeEventListener('keydown', onEscape);
         _activeMenus.forEach(m => {
             m.classList.add('fade-out');
-            setTimeout(() => m.remove(), 200);
+            setTimeout(() => m.remove(), 150);
         });
         _activeMenus = [];
         _activeSubmenu = null;
@@ -23,7 +30,7 @@ const PopupMenuManager = (() => {
         if (_activeSubmenu) {
             const m = _activeSubmenu;
             m.classList.add('fade-out');
-            setTimeout(() => m.remove(), 200);
+            setTimeout(() => m.remove(), 150);
             _activeMenus = _activeMenus.filter(x => x !== m);
             _activeSubmenu = null;
         }
@@ -71,20 +78,8 @@ const PopupMenuManager = (() => {
                 if (item.disabled) return;
                 
                 if (!item.hasSubmenu) {
-                    menu.classList.add('item-clicked');
-                    el.classList.add('gos-dropdown-item-ghost');
-                    
-                    // Fast track _closeAll without the fade-out animation on this specific menu
-                    _activeMenus = _activeMenus.filter(m => m !== menu);
-                    if (_activeSubmenu === menu) _activeSubmenu = null;
-                    _closeAll(); // Close any other menus (like parents) normally
-                    
-                    setTimeout(() => {
-                        menu.classList.remove('item-clicked');
-                        el.classList.remove('gos-dropdown-item-ghost');
-                        menu.remove();
-                        if (item.action) item.action();
-                    }, 300);
+                    _closeAll();
+                    item.action?.();
                 }
             };
 
@@ -104,8 +99,8 @@ const PopupMenuManager = (() => {
 
         // Keep on screen
         const rect = menu.getBoundingClientRect();
-        if (rect.right > window.innerWidth) menu.style.left = (x - rect.width) + 'px';
-        if (rect.bottom > window.innerHeight) menu.style.top = (y - rect.height) + 'px';
+        if (rect.right > window.innerWidth) menu.style.left = Math.max(0, x - rect.width) + 'px';
+        if (rect.bottom > window.innerHeight) menu.style.top = Math.max(0, y - rect.height) + 'px';
 
         if (!isSubmenu && !_outerClickListener) {
             _outerClickListener = (e) => {
@@ -114,7 +109,8 @@ const PopupMenuManager = (() => {
                     _closeAll();
                 }
             };
-            setTimeout(() => window.addEventListener('mousedown', _outerClickListener, true), 10);
+            window.addEventListener('mousedown', _outerClickListener, true);
+            window.addEventListener('keydown', onEscape);
         }
 
         return menu;
@@ -156,7 +152,7 @@ const PopupMenuManager = (() => {
                             subItems.push({ type: 'sep' });
                             subItems.push({
                                 label: 'Choose another app...',
-                                action: () => typeof showOpenWithDialog === 'function' ? showOpenWithDialog((cwd.endsWith('\\') ? cwd : cwd + '\\') + name) : wm.messageBox('Open With', 'Feature not available.')
+                                action: () => showOpenWithDialog((cwd.endsWith('\\') ? cwd : cwd + '\\') + name)
                             });
                             this.show(rect.right, rect.top, subItems, true);
                         },
@@ -214,7 +210,5 @@ const PopupMenuManager = (() => {
     };
 })();
 
-window.PopupMenuManager = PopupMenuManager;
-// Compatibility aliases
-window.gosShowContextMenu = PopupMenuManager.show.bind(PopupMenuManager);
-window.gosShowFileContextMenu = PopupMenuManager.showFileMenu.bind(PopupMenuManager);
+export const gosShowContextMenu = PopupMenuManager.show.bind(PopupMenuManager);
+export const gosShowFileContextMenu = PopupMenuManager.showFileMenu.bind(PopupMenuManager);

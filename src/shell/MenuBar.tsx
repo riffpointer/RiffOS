@@ -37,7 +37,8 @@ export function MenuBar() {
           lastSec = d.getSeconds();
           setNow(d);
         }
-      } else {
+      } else if (clkPopRef.current?.matches(':popover-open') || d.getSeconds() !== lastSec) {
+        lastSec = d.getSeconds();
         setNow(d);
       }
       rafId = requestAnimationFrame(tick);
@@ -212,6 +213,15 @@ export function MenuBar() {
         <div ref={appMenuRef} class="os-popover-menu" {...({ popover: 'auto' } as Record<string, unknown>)}>
           {activeWin ? (
             <>
+              {activeWin.appMenu?.map(item => <button key={item.label} class="os-menu-item" onClick={() => {
+                closeAllPopovers();
+                item.action();
+              }}>{item.label}</button>)}
+              {activeWin.preferencesProvider && <button class="os-menu-item" onClick={() => {
+                closeAllPopovers();
+                activeWin.preferencesProvider?.();
+              }}>Preferences</button>}
+              {!activeWin.noControls && <>
               <button
                 type="button"
                 class="os-menu-item"
@@ -232,6 +242,7 @@ export function MenuBar() {
               >
                 {activeWin.maximized ? 'Restore' : 'Maximize'}
               </button>
+              </>}
               <div class="os-menu-sep" />
               <button
                 type="button"
@@ -313,7 +324,7 @@ export function MenuBar() {
                 <div
                   key={day}
                   class="win10-tile"
-                  {...tileHandlers({ tilt: true, ripple: false, glow: true })}
+                  {...tileHandlers()}
                   style={{
                     padding: '6px 0',
                     border: isToday ? '1px solid var(--accent)' : '1px solid rgba(255,255,255,0.06)',
@@ -373,14 +384,6 @@ export function MenuBar() {
           </div>
         </div>
 
-        <button
-          type="button"
-          class={`os-mbar-btn ${state.actionCentreOpen ? 'active' : ''}`}
-          title="Action Centre"
-          onClick={() => windowStore.setPartial({ actionCentreOpen: !state.actionCentreOpen })}
-        >
-          <i class="ri-side-bar-line" />
-        </button>
       </div>
     </header>
   );

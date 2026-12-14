@@ -1,0 +1,86 @@
+﻿/* Keep hover and pressed feedback independent of layout. */
+@media (hover: hover) {
+  :where(button, [role="button"], a[href], .gos-assistant-save-link, .gos-uwp-check-row,
+    .gos-w32-check-row, .gos-taskmgr-perf-item, .gos-edit-file-item, .gos-cp-dialog-item,
+    .gos-assistant-history-item):not(:disabled, .disabled):hover {
+    filter: brightness(1.13);
+  }
+  :where(input, select, textarea):not(:disabled, :focus):hover { border-color: #999; }
+  :where(.gos-w32-check-row, .gos-uwp-check-row):hover { background-color: #ffffff0c; }
+  a[href]:hover, .gos-assistant-save-link:hover { text-decoration: underline; }
+}
+:is(button, [role="button"], a[href], select, option, input[type="button"], input[type="checkbox"],
+  input[type="radio"], input[type="range"], .win10-tile, .gos-tab, .gos-cp-tab, .gos-cp-dialog-item,
+  .gos-app-dropdown-item, .gos-context-menu-item, .gos-fm-btn, .gos-fm-sidebar-item, .gos-fm-item,
+  .gos-edit-dropdown-item, .gos-edit-file-item, .gos-edit-ncurses-btn, .gos-regedit-node-row,
+  .gos-w32-check-row, .gos-w32-list-item, .gos-assistant-save-link, .gos-assistant-history-item,
+  .os-table tbody tr, .gos-w32-table tbody tr):not(:disabled, .disabled):active {
+  filter: brightness(.86);
+}
+:where(button, [role="button"], a[href], select):focus-visible { outline: 1px solid #98d4ff; outline-offset: -2px; }
+button:disabled { cursor: default; opacity: .55; }
+
+/* Firefox uses the standard scrollbar properties. Chromium and WebKit also
+   expose the draggable thumb so that it can react to hover and press. */
+:root {
+  scrollbar-width: thin;
+  scrollbar-color: #65676b #191a1c;
+}
+@supports selector(::-webkit-scrollbar) {
+  :root, .gos-cmd-terminal { scrollbar-width: auto; scrollbar-color: auto; }
+  ::-webkit-scrollbar { width: 11px; height: 11px; }
+  ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: #0002; }
+  ::-webkit-scrollbar-thumb {
+    background: #777a80;
+    background-clip: padding-box;
+    border: 3px solid transparent;
+    border-radius: 8px;
+    min-height: 26px;
+  }
+  ::-webkit-scrollbar-thumb:hover { background-color: #aaaeb5; border-width: 2px; }
+  ::-webkit-scrollbar-thumb:active { background-color: #82868d; border-width: 2px; }
+}
+
+/* Native customizable selects retain typeahead and accessible keyboard controls. */
+@supports (appearance: base-select) {
+  select, select::picker(select) { appearance: base-select; }
+  select:not([multiple]) { align-items: center; gap: 16px; min-width: 0; }
+  select::picker-icon { content: '⌄'; color: #ddd; line-height: 1; transform: translateY(-2px); }
+  select:open { border-color: var(--accent) !important; }
+  select::picker(select) {
+    margin: 2px 0;
+    padding: 4px 0;
+    border: 1px solid #505157;
+    background: #26272a;
+    color: #f4f4f4;
+    font: 13px var(--font-sans);
+    border-radius: 0;
+    box-shadow: 0 6px 18px #0007;
+    max-height: min(320px, 50vh);
+    max-width: calc(100vw - 16px);
+    overflow: auto;
+    opacity: 0;
+    transition: opacity 140ms ease-out, display 140ms allow-discrete, overlay 140ms allow-discrete;
+  }
+  select:open::picker(select) { opacity: 1; transition: none; }
+  option { padding: 7px 14px; gap: 8px; cursor: default; }
+  option::checkmark { content: none; }
+  option:checked { background: #0078d74d; box-shadow: inset 3px 0 var(--accent); }
+  option:hover, option:focus-visible { background-color: #ffffff21; outline: none; }
+}
+.os-popover-menu[popover], .gos-app-dropdown, .gos-edit-dropdown {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 140ms ease-out, display 140ms allow-discrete, overlay 140ms allow-discrete;
+}
+.os-popover-menu[popover]:popover-open,
+.gos-app-menu-item.active .gos-app-dropdown,
+.gos-edit-menu-item.active .gos-edit-dropdown {
+  opacity: 1;
+  pointer-events: auto;
+  transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .os-popover-menu[popover], .gos-app-dropdown, .gos-edit-dropdown { transition: none; }
+  select::picker(select) { transition: none; }
+}

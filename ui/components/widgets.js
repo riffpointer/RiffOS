@@ -1,83 +1,6 @@
-/**
- * glitterOS UI Widget Library (Qt style approach)
- * Centralizes UI components for consistent theme and behavior across apps.
- */
-const Widgets = (() => {
+import { registerTileEffect } from '../../src/core/tileEffect';
 
-    /**
-     * Tilt / Ripple Utilities (Shared across the OS widgets)
-     */
-    function applyTiltPress(elem, e) {
-        const rect = elem.getBoundingClientRect();
-        const clamp01 = (v) => Math.max(0, Math.min(1, v));
-        const relX = clamp01((e.clientX - rect.left) / rect.width);
-        const relY = clamp01((e.clientY - rect.top) / rect.height);
-        const maxTiltDeg = 12;
-        const rotY = (relX - 0.5) * 2 * maxTiltDeg;
-        const rotX = -(relY - 0.5) * 2 * maxTiltDeg;
-        elem.style.transform = `perspective(500px) rotateX(${rotX}deg) rotateY(${rotY}deg) scale(0.93)`;
-    }
-
-    function resetTilt(elem) { elem.style.transform = ''; }
-
-    function spawnRipple(elem, e) {
-        const rect = elem.getBoundingClientRect();
-        const ripple = document.createElement('div');
-        ripple.className = 'gos-ac-tile-ripple';
-        ripple.style.left = (e.clientX - rect.left) + 'px';
-        ripple.style.top = (e.clientY - rect.top) + 'px';
-        elem.appendChild(ripple);
-        ripple.addEventListener('animationend', () => ripple.remove(), { once: true });
-    }
-
-    /**
-     * registerTileEffect - Global registration helper for Win10-style tile interactions
-     * @param {HTMLElement} elem 
-     * @param {Object} options { tilt: bool, ripple: bool, glow: bool, liveTilt: bool }
-     */
-    function registerTileEffect(elem, options = { tilt: true, ripple: true, glow: true, liveTilt: true }) {
-        let _pressing = false;
-
-        const onStart = (e, clientX, clientY) => {
-            _pressing = true;
-            if (options.tilt) applyTiltPress(elem, { clientX, clientY });
-            if (options.ripple) spawnRipple(elem, { clientX, clientY });
-        };
-
-        const onEnd = () => {
-            _pressing = false;
-            if (options.tilt) resetTilt(elem);
-        };
-
-        const onMove = (clientX, clientY) => {
-            if (options.glow) {
-                const r = elem.getBoundingClientRect();
-                elem.style.setProperty('--glow-x', (clientX - r.left) + 'px');
-                elem.style.setProperty('--glow-y', (clientY - r.top) + 'px');
-            }
-            if (_pressing && options.liveTilt) {
-                applyTiltPress(elem, { clientX, clientY });
-            }
-        };
-
-        elem.addEventListener('mousedown', (e) => onStart(e, e.clientX, e.clientY));
-        elem.addEventListener('touchstart', (e) => onStart(e, e.touches[0].clientX, e.touches[0].clientY), { passive: true });
-
-        elem.addEventListener('mouseup', onEnd);
-        elem.addEventListener('touchend', onEnd);
-
-        elem.addEventListener('mouseleave', onEnd);
-
-        elem.addEventListener('mousemove', (e) => onMove(e.clientX, e.clientY));
-        elem.addEventListener('touchmove', (e) => onMove(e.touches[0].clientX, e.touches[0].clientY), { passive: true });
-
-        // Ensure element has necessary CSS for these effects
-        if (options.ripple || options.glow) {
-            if (getComputedStyle(elem).position === 'static') elem.style.position = 'relative';
-            elem.style.overflow = 'hidden';
-        }
-    }
-
+export const Widgets = (() => {
     return {
         registerTileEffect,
 
@@ -130,7 +53,7 @@ const Widgets = (() => {
             row.append(check, txt);
 
             // Register Tile Effect for the whole row
-            this.registerTileEffect(row, { tilt: true, ripple: true, glow: true, liveTilt: true });
+            this.registerTileEffect(row);
 
             row.onclick = () => {
                 const isChecked = !check.classList.contains('checked');

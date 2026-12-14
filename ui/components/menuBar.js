@@ -99,7 +99,8 @@ function gosInitDesktopSelection() {
 /**
  * buildAppMenuBar - Creates a standardized menubar for applications
  */
-function buildAppMenuBar() {
+import { PopupMenuManager } from './popupMenuManager';
+export function buildAppMenuBar() {
     const bar = document.createElement('div');
     bar.className = 'gos-app-menubar';
 
@@ -121,15 +122,18 @@ function buildAppMenuBar() {
         // Find if click is within the menubar, its dropdown, or any active submenu
         const isWithinMenu = bar.contains(e.target);
         const isWithinSubmenu = e.target.closest('.gos-context-submenu');
-        
+
         if (!isWithinMenu && !isWithinSubmenu) {
             closeAll();
         }
     };
 
+    const onEscape = e => { if (e.key === 'Escape' && activeItem) closeAll(); };
+    document.addEventListener('keydown', onEscape);
     document.addEventListener('mousedown', onClickOutside, true);
 
     bar._cleanup = () => {
+        document.removeEventListener('keydown', onEscape);
         document.removeEventListener('mousedown', onClickOutside, true);
     };
 
@@ -173,15 +177,8 @@ function buildAppMenuBar() {
                 e.stopPropagation();
                 if (menuItem.disabled) return;
 
-                item.classList.add('item-clicked');
-                el.classList.add('gos-dropdown-item-ghost');
-
-                setTimeout(() => {
-                    item.classList.remove('item-clicked');
-                    el.classList.remove('gos-dropdown-item-ghost');
-                    closeAll();
-                    if (menuItem.action) menuItem.action();
-                }, 300);
+                closeAll();
+                menuItem.action?.();
             };
 
             el.onmouseenter = (e) => {
@@ -230,7 +227,3 @@ function buildAppMenuBar() {
 
     return bar;
 }
-
-window.gosInitMenubar = gosInitMenubar;
-window.gosInitDesktopSelection = gosInitDesktopSelection;
-window.buildAppMenuBar = buildAppMenuBar;

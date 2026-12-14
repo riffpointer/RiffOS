@@ -1,12 +1,45 @@
-import { useEffect, useState } from 'preact/hooks';
-import { appRegistry } from '../core/appRegistry';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { windowStore, useWindowStore } from '../core/windowStore';
+
+function Preview({ id }: { id: string }) {
+  const viewport = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const source = document.getElementById(id);
+    if (!source) return;
+    let frame = 0;
+    const refresh = () => {
+      frame = 0;
+      const width = source.offsetWidth, height = source.offsetHeight;
+      if (!width || !height) return;
+      const scale = Math.min(178 / width, 108 / height);
+      const clone = source.cloneNode(true) as HTMLElement;
+      clone.removeAttribute('id');
+      clone.inert = true;
+      clone.querySelectorAll('[id]').forEach(node => node.removeAttribute('id'));
+      clone.classList.remove('minimized', 'closing', 'modal-flash');
+      clone.querySelector('.os-window-controls')?.remove();
+      Object.assign(clone.style, {
+        position: 'absolute', left: (178 - width * scale) / 2 + 'px', top: (108 - height * scale) / 2 + 'px',
+        width: width + 'px', height: height + 'px', transform: 'scale(' + scale + ')',
+        transition: 'none', opacity: '1', zIndex: 'auto',
+      });
+      viewport.current?.replaceChildren(clone);
+    };
+    refresh();
+    const observer = new MutationObserver(() => {
+      if (!frame) frame = requestAnimationFrame(refresh);
+    });
+    observer.observe(source, { attributes: true, childList: true, characterData: true, subtree: true });
+    return () => { observer.disconnect(); cancelAnimationFrame(frame); };
+  }, [id]);
+  return <div ref={viewport} class="gos-switcher-preview" aria-hidden="true" />;
+}
 
 export function Switcher() {
   const state = useWindowStore();
   const [idx, setIdx] = useState(0);
 
-  const windows = [...state.windows].sort((a, b) => b.zIndex - a.zIndex);
+  const windows = state.windows.filter(w => !w.closing).sort((a, b) => b.zIndex - a.zIndex);
 
   useEffect(() => {
     if (!state.switcherOpen) return;
@@ -43,63 +76,22 @@ export function Switcher() {
     };
   }, [state.switcherOpen, idx, windows.length]);
 
-  if (!state.switcherOpen || windows.length === 0) return null;
-
+  const visible = state.switcherOpen && windows.length > 0;
   return (
-    <div
-      style={{
-        position: 'fixed',
-        inset: 0,
-        zIndex: 8000,
-        display: 'grid',
-        placeItems: 'center',
-        background: 'rgba(0, 0, 0, 0.35)',
-        backdropFilter: 'blur(6px)',
-      }}
-      onClick={() => windowStore.setPartial({ switcherOpen: false })}
-    >
-      <div
-        style={{
-          display: 'flex',
-          gap: '12px',
-          padding: '16px',
-          borderRadius: 'var(--radius-lg)',
-          background: 'var(--bg-elevated)',
-          boxShadow: 'var(--shadow-window)',
-          maxWidth: '90vw',
-          overflowX: 'auto',
-        }}
-        onClick={(e) => e.stopPropagation()}
-      >
-        {windows.map((win, i) => {
-          const app = appRegistry.get(win.appId);
-          return (
-            <button
-              key={win.id}
-              type="button"
-              onClick={() => {
-                windowStore.setPartial({ switcherOpen: false });
-                windowStore.focusWindow(win.id);
-              }}
-              style={{
-                width: '150px',
-                padding: '16px 12px',
-                borderRadius: 'var(--radius-md)',
-                border: i === idx ? '2px solid var(--accent)' : '1px solid var(--border-color)',
-                background: i === idx ? 'var(--accent-soft)' : 'var(--bg-subtle)',
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                gap: '10px',
-                cursor: 'pointer',
-              }}
-            >
-              <i class={win.icon} style={{ fontSize: '34px', color: app?.color }} />
-              <span style={{ fontSize: '12px', fontWeight: 600, textAlign: 'center' }}>{win.title}</span>
-            </button>
-          );
-        })}
+    <>
+      <div class={`gos-switcher-overlay ${visible ? 'active' : ''}`} />
+      <div class={`gos-switcher ${visible ? 'active' : ''}`}
+        onClick={() => windowStore.setPartial({ switcherOpen: false })}>
+        {visible && windows.map((win, i) => (
+          <button key={win.id} type="button"
+            class={`gos-switcher-thumb ${i === idx ? 'selected' : ''}`}
+            style={{ animationDelay: i * 30 + 'ms' }}
+            onClick={() => windowStore.focusWindow(win.id)}>
+            <Preview id={win.id} />
+            <span class="gos-switcher-label"><i class={win.icon} />{win.title}</span>
+          </button>
+        ))}
       </div>
-    </div>
+    </>
   );
 }

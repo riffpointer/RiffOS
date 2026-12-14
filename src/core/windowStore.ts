@@ -2,9 +2,30 @@ import { useEffect, useState } from 'preact/hooks';
 import { registry } from './registry';
 import { sysLog } from './sysLog';
 
+import desktopImage from '../../res/wall.webp';
+import alternateImage from '../../res/wall.png';
+
+export function wallpaperUrl(value: string) {
+  if (!value || value === 'res/wall.webp') return desktopImage;
+  return value === 'res/wall.png' ? alternateImage : value;
+}
+
 export type SnapSide = 'none' | 'left' | 'right' | 'max';
 
-export interface WindowInstance {
+export interface WindowOptions {
+  noControls?: boolean;
+  noResize?: boolean;
+  parentId?: string;
+  modal?: boolean;
+  content?: HTMLElement;
+  footer?: string;
+  onClose?: (() => boolean | void) | null;
+  appMenu?: {label: string; action: () => void}[];
+  preferencesProvider?: () => void;
+}
+
+export interface WindowInstance extends WindowOptions {
+  closing?: boolean;
   id: string;
   appId: string;
   title: string;
@@ -62,6 +83,7 @@ export interface ShellState {
   sleeping: boolean;
   actionCentreOpen: boolean;
   searchOpen: boolean;
+  searchText?: string;
   switcherOpen: boolean;
   aboutOpen: boolean;
   nightMode: boolean;
@@ -80,7 +102,37 @@ export interface ShellState {
 
 type Listener = () => void;
 
+function fitWindow(win: WindowInstance): WindowInstance {
+  const vw = innerWidth, available = Math.max(0, innerHeight - 76);
+  const full = win.maximized || win.snap === 'max';
+  const half = !full && win.snap !== 'none';
+  const width = full ? vw : half ? Math.floor(vw / 2) : Math.min(vw, Math.max(200, win.width));
+  const height = full || half ? available : Math.min(available, Math.max(100, win.height));
+  const x = full || half ? (win.snap === 'right' ? vw - width : 0) : Math.max(0, Math.min(win.x, vw - width));
+  const y = full || half ? 36 : Math.max(36, Math.min(win.y, available + 36 - height));
+  return { ...win, x, y, width, height };
+}
+
 class WindowStore {
+  constructor() {
+    window.addEventListener('resize', () => this.emit());
+  }
+
+  configure(id: string, options: WindowOptions): void {
+    this.state.windows = this.state.windows.map(w => w.id === id ? {...w, ...options} : w);
+    this.emit();
+  }
+
+  private blocked(id: string): boolean {
+    const child = this.state.windows.find(w => w.modal && w.parentId === id && !w.closing);
+    if (!child) return false;
+    this.focusWindow(child.id);
+    const el = document.getElementById(child.id);
+    el?.classList.add('modal-flash');
+    setTimeout(() => el?.classList.remove('modal-flash'), 150);
+    return true;
+  }
+
   private state: ShellState = {
     windows: [],
     activeWindowId: null,
@@ -118,14 +170,15 @@ class WindowStore {
   }
 
   private emit(saveSession = false): void {
-    this.state = { ...this.state };
+    this.state = { ...this.state, windows: this.state.windows.map(fitWindow) };
     if (saveSession) this.persistSession();
+    if (saveSession) requestAnimationFrame(() => window.dispatchEvent(new Event('gos-window-changed')));
     for (const fn of this.listeners) fn();
   }
 
-  private persistSession(): void {
+  persistSession(): void {
     if (!registry.get('Software.GlitterOS.System.RestoreSession', true)) return;
-    const session = this.state.windows.map((w) => ({
+    const session = this.state.windows.filter(w => !w.content && !w.closing).map((w) => ({
       appId: w.appId,
       x: w.x,
       y: w.y,
@@ -144,7 +197,7 @@ class WindowStore {
     for (const fn of this.listeners) fn();
   }
 
-  openWindow(opts: {
+  openWindow(opts: WindowOptions & {
     appId: string;
     title: string;
     icon: string;
@@ -158,12 +211,12 @@ class WindowStore {
     const vh = typeof window !== 'undefined' ? window.innerHeight : 800;
     const w = Math.min(opts.width ?? 760, vw - 24);
     const h = Math.min(opts.height ?? 520, vh - 96);
-    const x = Math.max(12, Math.round((vw - w) / 2 + (count % 5) * 24 - 48));
-    const y = Math.max(44, Math.round((vh - h) / 2 + (count % 5) * 20 - 30));
+    const x = opts.parentId ? (vw - w) / 2 : 100 + (count % 8) * 20;
+    const y = opts.parentId ? (vh - h) / 2 : 50 + (count % 8) * 20;
 
     const win: WindowInstance = {
+      ...opts,
       id,
-      appId: opts.appId,
       title: opts.title,
       icon: opts.icon,
       x,
@@ -188,7 +241,7 @@ class WindowStore {
 
   focusWindow(id: string): void {
     const win = this.state.windows.find((w) => w.id === id);
-    if (!win) return;
+    if (!win || win.closing || this.blocked(id)) return;
     this.state.windows = this.state.windows.map((w) =>
       w.id === id ? { ...w, minimized: false, zIndex: ++this.nextZ } : w
     );
@@ -197,12 +250,13 @@ class WindowStore {
   }
 
   minimizeWindow(id: string): void {
+    if (this.blocked(id) || this.state.windows.find(w => w.id === id)?.noControls) return;
     this.state.windows = this.state.windows.map((w) =>
       w.id === id ? { ...w, minimized: true } : w
     );
     if (this.state.activeWindowId === id) {
       const visible = this.state.windows
-        .filter((w) => !w.minimized)
+        .filter((w) => !w.minimized && !w.closing)
         .sort((a, b) => b.zIndex - a.zIndex);
       this.state.activeWindowId = visible[0]?.id ?? null;
     }
@@ -210,6 +264,7 @@ class WindowStore {
   }
 
   toggleMaximize(id: string): void {
+    if (this.blocked(id) || this.state.windows.find(w => w.id === id)?.noControls) return;
     const vw = window.innerWidth;
     const vh = window.innerHeight;
     this.state.windows = this.state.windows.map((w) => {
@@ -233,6 +288,7 @@ class WindowStore {
   }
 
   snapWindow(id: string, side: SnapSide): void {
+    if (this.blocked(id) || this.state.windows.find(w => w.id === id)?.noControls) return;
     const vw = window.innerWidth;
     const vh = window.innerHeight;
     if (side === 'max') {
@@ -262,7 +318,7 @@ class WindowStore {
 
   updateWindowRect(id: string, rect: Partial<Pick<WindowInstance, 'x' | 'y' | 'width' | 'height' | 'maximized' | 'snap' | 'restoreRect'>>): void {
     this.state.windows = this.state.windows.map((w) => (w.id === id ? { ...w, ...rect } : w));
-    this.emit(true);
+    this.emit();
   }
 
   setWindowTitle(id: string, title: string): void {
@@ -271,10 +327,18 @@ class WindowStore {
   }
 
   closeWindow(id: string): void {
+    const win = this.state.windows.find(w => w.id === id);
+    if (!win || win.closing || this.blocked(id) || win.onClose?.() === false) return;
+    this.state.windows = this.state.windows.map(w => w.id === id ? {...w, closing: true} : w);
+    this.emit(true);
+    setTimeout(() => this.finishClose(id), 200);
+  }
+
+  private finishClose(id: string): void {
     this.state.windows = this.state.windows.filter((w) => w.id !== id);
     if (this.state.activeWindowId === id) {
       const visible = this.state.windows
-        .filter((w) => !w.minimized)
+        .filter((w) => !w.minimized && !w.closing)
         .sort((a, b) => b.zIndex - a.zIndex);
       this.state.activeWindowId = visible[0]?.id ?? null;
     }
@@ -282,12 +346,9 @@ class WindowStore {
   }
 
   closeAllForApp(appId: string): void {
-    this.state.windows = this.state.windows.filter((w) => w.appId !== appId);
-    const visible = this.state.windows
-      .filter((w) => !w.minimized)
-      .sort((a, b) => b.zIndex - a.zIndex);
-    this.state.activeWindowId = visible[0]?.id ?? null;
-    this.emit(true);
+    for (const w of this.state.windows.slice().reverse()) {
+      if (w.appId === appId) this.closeWindow(w.id);
+    }
   }
 
   messageBox(

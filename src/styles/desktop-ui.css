@@ -1,0 +1,127 @@
+﻿/* Desktop and Start */
+.os-start {
+  position: fixed;
+  inset: auto auto 40px 0;
+  margin: 0;
+  padding: 0;
+  width: min(628px, 100vw);
+  height: min(536px, 100dvh - 76px);
+  color: #fff;
+  background: rgb(27 28 30 / 94%);
+  backdrop-filter: blur(30px) saturate(135%);
+  border: 1px solid #ffffff26;
+  border-bottom: 0;
+  box-shadow: 0 0 24px #0006;
+  font: 13px var(--font-sans);
+  outline: 0;
+}
+.os-start:popover-open {
+  display: grid;
+  grid-template-columns: 48px 232px 1fr;
+  animation: start-open .22s cubic-bezier(.1,.9,.2,1);
+}
+@keyframes start-open {
+  from { opacity: 0; transform: translateY(24px); }
+}
+.os-start button, .os-show-desktop {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: white;
+  display: flex;
+  align-items: center;
+  cursor: default;
+}
+.os-start button:hover, .os-show-desktop:hover { background: #ffffff1a; }
+.os-start-rail { display: flex; flex-direction: column; justify-content: end; }
+.os-start-rail button { justify-content: center; height: 48px; font-size: 18px; }
+.os-start-list, .os-start-groups { overflow-y: auto; min-height: 0; padding: 10px 6px 14px; }
+.os-start-letter { padding: 9px 12px; }
+.os-start-list button { width: 100%; padding: 2px; gap: 10px; }
+.os-start-list i { display: grid; place-items: center; width: 32px; height: 32px; font-size: 20px; background: #ffffff10; }
+.os-start-groups { padding: 10px 14px; }
+.os-start-groups section { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+.os-start-groups h2 { grid-column: 1 / -1; font: inherit; margin: 14px 0 6px; }
+.os-start-groups button {
+  min-width: 0;
+  aspect-ratio: 1;
+  position: relative;
+  justify-content: center;
+  background-color: var(--accent);
+}
+.os-start-groups button:hover { background-color: var(--accent); outline: 2px solid #ffffff85; outline-offset: -2px; }
+.os-start-groups i { font-size: 32px; margin-bottom: 10px; }
+.os-start-groups span { position: absolute; left: 7px; bottom: 5px; font-size: 11px; }
+.os-start-button { width: 48px; font-size: 20px; color: white; }
+.os-start-button:hover { color: #42b6ff; }
+.os-running-apps { flex: 1; min-width: 0; display: flex; height: 100%; overflow-x: auto; scrollbar-width: none; }
+.os-taskbar-item { cursor: default; }
+.os-taskbar-item::after { background-color: #76b9ed; }
+.os-taskbar-item.active::after { background-color: #89c9fa; }
+.os-taskbar-item i { flex-shrink: 0; }
+.os-show-desktop { height: 100%; width: 6px; padding: 0; border-left: 1px solid #ffffff5e; }
+.search-box span { display: none; }
+.os-menubar-group { min-width: 0; }
+.os-menubar-group:last-child, .os-menubar-group:first-child > button:first-child { flex-shrink: 0; }
+.os-mbar-btn { min-width: 0; font-size: 13px; }
+.os-mbar-btn span, .app-statusbar span { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+.os-ac-tile.active { background: var(--accent); }
+.os-ac-tile { border-radius: 0; font-size: 12px; }
+.os-ac-tile:hover { outline: 2px solid #ffffff62; outline-offset: -2px; }
+.os-search-panel { animation: start-open .22s cubic-bezier(.1,.9,.2,1); }
+.os-desktop-icon span { font-size: 12px; }
+@media (min-width: 820px) {
+  .search-box, .search-box:hover {
+    background: #f3f3f3;
+    color: #252525;
+    width: clamp(210px, 22vw, 320px);
+    display: flex;
+    gap: 12px;
+    padding: 0 12px;
+    border: 2px solid transparent;
+  }
+  .search-box:hover { background: white; border-color: #b4b4b4; }
+  .search-box span { display: block; font-size: 14px; }
+}
+@media (max-width: 620px) {
+  .os-start:popover-open { grid-template-columns: 48px 1fr; }
+  .os-start-groups { display: none; }
+  .os-mbar-btn { padding: 0 5px; font-size: 12px; }
+  .os-menubar-group:last-child { max-width: 70vw; }
+  .os-taskbar-item { flex: 0 0 44px; justify-content: center; }
+  .os-taskbar-item span { display: none; }
+}
+
+/* Classic desktop applications */
+.classic-notepad .app-toolbar {
+  padding: 0 2px;
+  gap: 0;
+  height: 24px;
+  flex-wrap: nowrap;
+}
+.classic-notepad .app-toolbar button {
+  font-size: 12px;
+  height: 100%;
+  padding: 0 8px;
+  border-color: transparent;
+  background: transparent;
+}
+.classic-notepad .app-toolbar button:hover { background: #0078d744; border-color: #0078d788; }
+.classic-notepad .os-menu-item { padding: 4px 22px; font-size: 12px; }
+.classic-notepad .app-statusbar { flex-shrink: 0; height: 24px; padding: 0 10px; gap: 8px; }
+.classic-notepad .app-statusbar span:last-child { border-left: 1px solid #ffffff25; padding-left: 12px; flex-shrink: 0; }
+.os-window-body { container-type: inline-size; }
+.os-window-body .gos-regedit-tree { width: min(32%, 220px); overflow-x: auto; }
+.os-window-body .gos-regedit-path { min-width: 0; padding: 2px 6px; font: 12px var(--font-sans); }
+.os-window-body .gos-regedit-node-row { font-size: 12px; min-height: 21px; }
+.os-window-body .gos-regedit-node-row.selected { background: #0078d755; outline: 1px solid #0078d7; outline-offset: -1px; }
+.os-window-body .gos-cp-sidebar { overflow-y: auto; flex-shrink: 0; }
+.os-window-body .gos-cp-content { min-width: 0; }
+@container (max-width: 540px) {
+  .os-window-body .gos-cp-sidebar { width: 35%; }
+  .os-window-body .gos-cp-nav-item { padding: 10px; font-size: 12px; gap: 6px; }
+  .os-window-body .gos-cp-content { padding: 12px; }
+  .os-window-body .gos-fm-sidebar { width: min(120px, 38%); min-width: 0; }
+  .os-window-body .gos-fm-sidebar-item { padding-inline: 8px; gap: 5px; }
+  .os-window-body .gos-assistant-sidebar { width: 32%; min-width: 0; }
+}

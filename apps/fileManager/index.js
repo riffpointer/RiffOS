@@ -1,6 +1,15 @@
+import { stateElement } from '../../src/shell/AppState';
+import { quickAccess } from '../../src/core/quickAccess';
+import { registry } from '../../src/core/registry';
+import { fs } from '../../src/core/fileSystem';
+import { launchPropertiesDialog, SystemExec, truncateFilename } from '../../src/core/appServices';
+import { Widgets } from '../../ui/components/widgets.js';
+import { gosShowContextMenu, gosShowFileContextMenu } from '../../ui/components/popupMenuManager.js';
+import './styles.css';
+
 // ── glitterOS File Manager — Windows 10 Dark Edition ──────────────────────────────
 
-function launchFileManager(startPath) {
+export function launchFileManager(wm, startPath) {
     const container = document.createElement('div');
     container.className = 'gos-fm';
 
@@ -79,20 +88,9 @@ function launchFileManager(startPath) {
 
             if (oldPath.toLowerCase() === newPath.toLowerCase()) return;
 
-            const stat = fs.stat(oldPath);
-            if (stat.type === 'file') {
-                const res = fs.cat(oldPath);
-                if (!res.error) {
-                    fs.write(newPath, res.content);
-                    if (clip.mode === 'cut') fs.rm(oldPath);
-                }
-            } else {
-                // Simplified recursive copy/move for directories
-                // In a real OS we'd walk the tree, here we'll just mkdir
-                // which is limited but better than nothing for this simulation
-                fs.mkdir(newPath);
-                if (clip.mode === 'cut') fs.rmdir(oldPath, true);
-            }
+            if (fs.exists(newPath)) return;
+            if (clip.mode === 'cut') fs.mv(oldPath, newPath);
+            else fs.cp(oldPath, newPath);
         });
 
         if (clip.mode === 'cut') window._gosFileClipboard = null;
@@ -197,29 +195,6 @@ function launchFileManager(startPath) {
         }
     }
 
-    function copyEntryRecursive(srcPath, destPath) {
-        const stat = fs.stat(srcPath);
-        if (!stat || stat.error) return false;
-        if (stat.type === 'file') {
-            const fileRes = fs.cat(srcPath);
-            if (fileRes.error) return false;
-            fs.write(destPath, fileRes.content);
-            return true;
-        }
-        if (stat.type === 'dir') {
-            if (!fs.exists(destPath)) {
-                fs.mkdir(destPath);
-            }
-            const listing = fs.ls(srcPath);
-            if (listing.error) return false;
-            for (const entry of listing.entries || []) {
-                copyEntryRecursive(`${srcPath}\\${entry.name}`, `${destPath}\\${entry.name}`);
-            }
-            return true;
-        }
-        return false;
-    }
-
     function movePathsToDirectory(paths, targetDir) {
         if (!paths || !paths.length) return;
         if (!targetDir) return;
@@ -235,14 +210,7 @@ function launchFileManager(startPath) {
             const destPath = `${destBase}${name}`;
             if (srcPath.toLowerCase() === destPath.toLowerCase()) return;
             if (fs.exists(destPath)) return;
-            if (!copyEntryRecursive(srcPath, destPath)) return;
-            const stat = fs.stat(srcPath);
-            if (stat && stat.type === 'file') {
-                fs.rm(srcPath);
-            } else if (stat && stat.type === 'dir') {
-                fs.rmdir(srcPath, true);
-            }
-            moved = true;
+            if (fs.mv(srcPath, destPath).ok) moved = true;
         });
         if (moved) {
             _selected = [];
@@ -251,45 +219,35 @@ function launchFileManager(startPath) {
         }
     }
 
+    let sidebarEvents;
     function updateSidebar() {
         sidebar.innerHTML = '';
 
         // 1. Quick Access
-        let qaItems = [];
-        try {
-                qaItems = registry.get('Software.GlitterOS.Explorer.QuickAccess');
-                if (!qaItems) {
-                    // Default Quick Access
-                    qaItems = [
-                        { name: 'Users', path: 'C:\\Users', icon: 'bi-people' },
-                        { name: 'Desktop', path: 'C:\\Users\\User\\Desktop', icon: 'bi-display' },
-                        { name: 'Documents', path: 'C:\\Users\\User\\Documents', icon: 'bi-file-earmark-text' },
-                        { name: 'Downloads', path: 'C:\\Users\\User\\Downloads', icon: 'bi-download' },
-                        { name: 'Pictures', path: 'C:\\Users\\User\\Pictures', icon: 'bi-image' },
-                        { name: 'Recycle Bin', path: 'C:\\Recycle Bin', icon: 'bi-trash3' },
-                    ];
-                    registry.set('Software.GlitterOS.Explorer.QuickAccess', qaItems);
-                }
-        } catch (e) { }
+        const qaItems = quickAccess();
 
         const qaHeader = document.createElement('div');
         qaHeader.className = 'gos-fm-sidebar-header';
         qaHeader.innerHTML = 'Quick access';
         qaHeader.style.cssText = 'padding:8px 12px;font-size:0.7rem;text-transform:uppercase;color:#888;font-weight:600;display:flex;align-items:center;gap:8px;';
-        qaHeader.style.display = qaItems.length === 0 ? 'none' : 'flex';
+        qaHeader.style.display = 'flex';
 
         const qaContainer = document.createElement('div');
         qaContainer.style.display = qaItems.length === 0 ? 'none' : 'block';
 
         const pinIndicator = document.createElement('div');
         pinIndicator.className = 'gos-fm-sidebar-pin-indicator';
-        pinIndicator.innerHTML = '<i class="bi bi-pin-angle" style="display:block; font-size: 1.2rem; margin-bottom: 4px;"></i> Drop here to pin';
+        pinIndicator.innerHTML = '<i class="ri-pushpin-fill" style="display:block; font-size: 1.2rem; margin-bottom: 4px;"></i> Drop here to pin';
 
         qaItems.forEach((qa, idx) => {
             const item = document.createElement('div');
             item.className = 'gos-fm-sidebar-item' + (qa.path === _cwd ? ' active' : '');
             item.dataset.path = qa.path;
-            item.innerHTML = `<i class="bi ${qa.icon || 'bi-folder'}"></i><span>${qa.name}</span>`;
+            const icon = document.createElement('i');
+            icon.className = qa.icon;
+            const label = document.createElement('span');
+            label.textContent = qa.name;
+            item.append(icon, label);
             item.onclick = () => navigate(qa.path);
 
             // Allow removing from Quick Access
@@ -328,51 +286,52 @@ function launchFileManager(startPath) {
         });
 
         // Drop handling for Quick Access
-        if (!sidebar.dataset.hasListeners) {
-            container.addEventListener('dragstart', (e) => {
-                pinIndicator.classList.add('visible');
-            });
+        sidebarEvents?.abort();
+        sidebarEvents = new AbortController();
+        const listen = (target, type, listener) =>
+            target.addEventListener(type, listener, { signal: sidebarEvents.signal });
+        listen(container, 'dragstart', (e) => {
+            pinIndicator.classList.add('visible');
+        });
 
-            container.addEventListener('dragend', () => {
-                pinIndicator.classList.remove('visible');
+        listen(container, 'dragend', () => {
+            pinIndicator.classList.remove('visible');
+            sidebar.classList.remove('drag-active');
+        });
+
+        listen(sidebar, 'dragover', (e) => {
+            e.preventDefault();
+            sidebar.classList.add('drag-active');
+        });
+
+        listen(sidebar, 'dragleave', (e) => {
+            // Only remove if we're not over a child
+            if (!sidebar.contains(e.relatedTarget)) {
                 sidebar.classList.remove('drag-active');
-            });
+            }
+        });
 
-            sidebar.addEventListener('dragover', (e) => {
-                e.preventDefault();
-                sidebar.classList.add('drag-active');
-            });
-
-            sidebar.addEventListener('dragleave', (e) => {
-                // Only remove if we're not over a child
-                if (!sidebar.contains(e.relatedTarget)) {
-                    sidebar.classList.remove('drag-active');
-                }
-            });
-
-            sidebar.addEventListener('drop', (e) => {
-                const isQaArea = [qaContainer, qaHeader, pinIndicator].some(el => el === e.target || el.contains(e.target));
-                if (!isQaArea) return;
-                e.preventDefault();
-                sidebar.classList.remove('drag-active');
-                pinIndicator.classList.remove('visible');
-                const paths = normalizeDragPaths(e.dataTransfer.getData('text/plain'));
-                if (!paths.length) return;
-                try {
-                    let currentQA = registry.get('Software.GlitterOS.Explorer.QuickAccess') || [];
-                    paths.forEach(p => {
-                        const stat = fs.stat(p);
-                        if (stat.error) return;
-                        if (!currentQA.find(x => x.path === p)) {
-                            currentQA.push({ name: stat.name, path: p, icon: stat.type === 'dir' ? 'bi-folder' : 'bi-file-earmark' });
-                        }
-                    });
-                    registry.set('Software.GlitterOS.Explorer.QuickAccess', currentQA);
-                    updateSidebar();
-                } catch (err) { }
-            });
-            sidebar.dataset.hasListeners = 'true';
-        }
+        listen(sidebar, 'drop', (e) => {
+            const isQaArea = [qaContainer, qaHeader, pinIndicator].some(el => el === e.target || el.contains(e.target));
+            if (!isQaArea) return;
+            e.preventDefault();
+            sidebar.classList.remove('drag-active');
+            pinIndicator.classList.remove('visible');
+            const paths = normalizeDragPaths(e.dataTransfer.getData('text/plain'));
+            if (!paths.length) return;
+            try {
+                let currentQA = quickAccess();
+                paths.forEach(p => {
+                    const stat = fs.stat(p);
+                    if (!stat || stat.type !== "dir") return;
+                    if (!currentQA.find(x => x.path === p)) {
+                        currentQA.push({ name: stat.name, path: p, icon: stat.type === 'dir' ? 'bi-folder' : 'bi-file-earmark' });
+                    }
+                });
+                registry.set('Software.GlitterOS.Explorer.QuickAccess', currentQA);
+                updateSidebar();
+            } catch (err) { }
+        });
 
         sidebar.append(qaHeader, pinIndicator, qaContainer);
 
@@ -386,7 +345,7 @@ function launchFileManager(startPath) {
             const item = document.createElement('div');
             item.className = 'gos-fm-sidebar-item' + (drive.path === _cwd ? ' active' : '');
             item.dataset.path = drive.path;
-            item.innerHTML = `<i class="bi ${drive.icon}"></i><span>${drive.name}</span>`;
+            item.innerHTML = `<i class="ri-hard-drive-2-fill"></i><span>${drive.name}</span>`;
             item.onclick = () => navigate(drive.path);
             sidebar.appendChild(item);
         });
@@ -470,15 +429,7 @@ function launchFileManager(startPath) {
             if (newName && newName !== name) {
                 const oldP = (_cwd.endsWith('\\') ? _cwd : _cwd + '\\') + name;
                 const newP = (_cwd.endsWith('\\') ? _cwd : _cwd + '\\') + newName;
-                const stat = fs.stat(oldP);
-                if (stat.type === 'file') {
-                    const cat = fs.cat(oldP);
-                    fs.write(newP, cat.content);
-                    fs.rm(oldP);
-                } else {
-                    fs.mkdir(newP); // FS doesn't support move, so limited
-                    fs.rmdir(oldP);
-                }
+                if (!fs.exists(newP) && !/[\\/]/.test(newName)) fs.mv(oldP, newP);
             }
             renderContent();
         }
@@ -511,7 +462,7 @@ function launchFileManager(startPath) {
         entries.forEach(entry => {
             const p = (_cwd.endsWith('\\') ? _cwd : _cwd + '\\') + entry.name;
             if (entry.type === 'dir') {
-                launchFileManager(p);
+                SystemExec.run(p);
             } else {
                 SystemExec.run(p);
             }
@@ -696,12 +647,12 @@ function launchFileManager(startPath) {
     let _tableWidget = null;
 
     function renderContent() {
-        content.innerHTML = '';
+        content.replaceChildren(dropOverlay);
         _tableWidget = null;
         updateSidebar();
         const res = fs.ls(_cwd);
         if (res.error) {
-            content.innerHTML = `<div class="w-100 h-100 d-flex align-items-center justify-content-center text-secondary">${res.error}</div>`;
+            content.replaceChildren(dropOverlay, stateElement({ icon: 'ri-folder-warning-line', title: 'Folder unavailable', detail: res.error, error: true }));
             return;
         }
 
@@ -839,7 +790,8 @@ function launchFileManager(startPath) {
         }
 
         if (sorted.length === 0) {
-            content.innerHTML = `<div class="w-100 h-100 d-flex align-items-center justify-content-center text-secondary">This folder is empty.</div>`;
+            content.replaceChildren(dropOverlay, stateElement({ icon: 'ri-folder-open-line', title: 'This folder is empty',
+                detail: 'Drop files here or right-click to create a file or folder.' }));
         }
 
         updateSelectionUI();
@@ -851,16 +803,18 @@ function launchFileManager(startPath) {
         
         Array.from(files).forEach(file => {
             const reader = new FileReader();
-            const isSmc = file.name.toLowerCase().endsWith('.smc');
+            const textFile = file.type.startsWith('text/') || /\.(smc|txt|md|csv|json|js|ts|xml|css|html?)$/i.test(file.name);
             
             reader.onload = (e) => {
                 const content = e.target.result;
                 const path = (_cwd.endsWith('\\') ? _cwd : _cwd + '\\') + file.name;
-                fs.write(path, content);
+                const result = fs.write(path, content);
+                if (!result.ok) wm.messageBox('Upload failed', result.error);
                 renderContent();
             };
 
-            if (isSmc) {
+            reader.onerror = () => wm.messageBox('Upload failed', 'Could not read ' + file.name + '. Try another file.');
+            if (textFile) {
                 reader.readAsText(file);
             } else {
                 // Use readAsDataURL for binary safety (base64)
@@ -873,7 +827,7 @@ function launchFileManager(startPath) {
     dropOverlay.className = 'gos-fm-drop-overlay';
     dropOverlay.style.cssText = 'position:absolute;inset:0;background:rgba(0,120,215,0.2);border:2px dashed var(--accent-color);display:none;align-items:center;justify-content:center;z-index:100;pointer-events:none;color:#fff;font-size:1.2rem;';
     dropOverlay.innerHTML = '<div><i class="bi bi-cloud-upload" style="font-size:3rem;display:block;text-align:center;"></i>Drop files to upload</div>';
-    content.appendChild(dropOverlay);
+
 
     content.addEventListener('dragover', (e) => {
         // Only trigger for external files
@@ -929,12 +883,3 @@ function launchFileManager(startPath) {
         args: startPath
     });
 }
-
-AppRegistry.register({
-    id: 'filemanager',
-    name: 'File Explorer',
-    exe: 'explorer.exe',
-    icon: 'ri-folder-open-line',
-    launch: (path) => launchFileManager(path),
-    desktopShortcut: true
-});

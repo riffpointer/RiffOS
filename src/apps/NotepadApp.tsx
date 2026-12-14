@@ -61,7 +61,11 @@ export default function NotepadApp({ winId, args }: AppProps) {
       });
       if (!target) return false;
     }
-    fs.write(target, content);
+    const result = fs.write(target, content);
+    if (!result.ok) {
+      await windowStore.messageBox('Notepad', result.error ?? 'Unable to save file.');
+      return false;
+    }
     setFilePath(target);
     setDirty(false);
     return true;
@@ -77,6 +81,20 @@ export default function NotepadApp({ winId, args }: AppProps) {
     if (res === 'yes') return await saveFile(false);
     return res === 'no';
   };
+
+  // Caption, taskbar and keyboard closes all use the same unsaved-changes prompt.
+  const confirmRef = useRef(confirmDiscard);
+  confirmRef.current = confirmDiscard;
+  useEffect(() => {
+    windowStore.configure(winId, { onClose: dirty ? () => {
+      void confirmRef.current().then(confirmed => {
+        if (!confirmed) return;
+        windowStore.configure(winId, { onClose: null });
+        windowStore.closeWindow(winId);
+      });
+      return false;
+    } : null });
+  }, [winId, dirty]);
 
   const newFile = async () => {
     if (!(await confirmDiscard())) return;
@@ -120,7 +138,7 @@ export default function NotepadApp({ winId, args }: AppProps) {
 
   return (
     <div
-      class="app-shell"
+      class="app-shell classic-notepad"
       onKeyDown={(e) => {
         if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
           e.preventDefault();
@@ -134,17 +152,17 @@ export default function NotepadApp({ winId, args }: AppProps) {
         }
       }}
     >
-      <div class="app-toolbar" style={{ padding: '2px 8px', gap: '2px', background: '#252526', borderBottom: '1px solid #333' }}>
-        <button type="button" class="os-btn" style={{ border: 'none', background: 'transparent' }} onClick={(e) => openMenu(filePopRef, e.currentTarget)}>
+      <div class="app-toolbar">
+        <button type="button" class="os-btn" onClick={(e) => openMenu(filePopRef, e.currentTarget)}>
           File
         </button>
-        <button type="button" class="os-btn" style={{ border: 'none', background: 'transparent' }} onClick={(e) => openMenu(editPopRef, e.currentTarget)}>
+        <button type="button" class="os-btn" onClick={(e) => openMenu(editPopRef, e.currentTarget)}>
           Edit
         </button>
-        <button type="button" class="os-btn" style={{ border: 'none', background: 'transparent' }} onClick={(e) => openMenu(viewPopRef, e.currentTarget)}>
+        <button type="button" class="os-btn" onClick={(e) => openMenu(viewPopRef, e.currentTarget)}>
           View
         </button>
-        <button type="button" class="os-btn" style={{ border: 'none', background: 'transparent' }} onClick={(e) => openMenu(helpPopRef, e.currentTarget)}>
+        <button type="button" class="os-btn" onClick={(e) => openMenu(helpPopRef, e.currentTarget)}>
           Help
         </button>
       </div>
@@ -155,7 +173,7 @@ export default function NotepadApp({ winId, args }: AppProps) {
         <button type="button" class="os-menu-item" onClick={() => { closeMenus(); void saveFile(false); }}>Save (Ctrl+S)</button>
         <button type="button" class="os-menu-item" onClick={() => { closeMenus(); void saveFile(true); }}>Save As...</button>
         <div class="os-menu-sep" />
-        <button type="button" class="os-menu-item danger" onClick={async () => { closeMenus(); if (await confirmDiscard()) windowStore.closeWindow(winId); }}>Exit</button>
+        <button type="button" class="os-menu-item danger" onClick={() => { closeMenus(); windowStore.closeWindow(winId); }}>Exit</button>
       </div>
 
       <div ref={editPopRef} class="os-popover-menu" {...({ popover: 'auto' } as Record<string, unknown>)}>

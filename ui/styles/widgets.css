@@ -31,7 +31,7 @@
 /* Classic Button (Windows 10 Style) */
 .gos-w32-btn,
 .gos-msg-btn,
-button:not(.gos-win-btn):not(.gos-mbar-item):not(.gos-app-menu-item):not(.gos-edit-menu-item) {
+:where(.os-app-host, .gos-messagebox) button:not(.gos-win-btn):not(.gos-mbar-item):not(.gos-app-menu-item):not(.gos-edit-menu-item) {
     background: var(--color-bg-elevated);
     border: 1px solid var(--color-border);
     border-radius: var(--border-radius-button);
@@ -45,7 +45,7 @@ button:not(.gos-win-btn):not(.gos-mbar-item):not(.gos-app-menu-item):not(.gos-ed
 
 .gos-w32-btn:hover,
 .gos-msg-btn:hover,
-button:not(.gos-win-btn):not(.gos-mbar-item):not(.gos-app-menu-item):not(.gos-edit-menu-item):hover {
+:where(.os-app-host, .gos-messagebox) button:not(.gos-win-btn):not(.gos-mbar-item):not(.gos-app-menu-item):not(.gos-edit-menu-item):hover {
     background: #3f3f3f;
     border-color: #777;
     color: #fff;
@@ -53,14 +53,14 @@ button:not(.gos-win-btn):not(.gos-mbar-item):not(.gos-app-menu-item):not(.gos-ed
 
 .gos-w32-btn:active,
 .gos-msg-btn:active,
-button:not(.gos-win-btn):not(.gos-mbar-item):not(.gos-app-menu-item):not(.gos-edit-menu-item):active {
+:where(.os-app-host, .gos-messagebox) button:not(.gos-win-btn):not(.gos-mbar-item):not(.gos-app-menu-item):not(.gos-edit-menu-item):active {
     background: #222;
     border-color: #555;
 }
 
 .gos-w32-btn:focus-visible,
 .gos-msg-btn:focus-visible,
-button:not(.gos-win-btn):not(.gos-mbar-item):not(.gos-app-menu-item):not(.gos-edit-menu-item):focus-visible {
+:where(.os-app-host, .gos-messagebox) button:not(.gos-win-btn):not(.gos-mbar-item):not(.gos-app-menu-item):not(.gos-edit-menu-item):focus-visible {
     outline: none;
     border-color: var(--accent-color);
     box-shadow: 0 0 0 1px var(--accent-color);
@@ -68,7 +68,7 @@ button:not(.gos-win-btn):not(.gos-mbar-item):not(.gos-app-menu-item):not(.gos-ed
 
 .gos-w32-btn:disabled,
 .gos-msg-btn:disabled,
-button:not(.gos-win-btn):not(.gos-mbar-item):not(.gos-app-menu-item):not(.gos-edit-menu-item):disabled {
+:where(.os-app-host, .gos-messagebox) button:not(.gos-win-btn):not(.gos-mbar-item):not(.gos-app-menu-item):not(.gos-edit-menu-item):disabled {
     opacity: 0.55;
     cursor: default;
     transform: none;
@@ -153,20 +153,20 @@ button:not(.gos-win-btn):not(.gos-mbar-item):not(.gos-app-menu-item):not(.gos-ed
 
 /* Text Box */
 .gos-w32-input,
-input[type="text"]:not(.gos-search-input):not(.gos-fm-addressbar):not(.gos-fd-addressbar),
-input[type="search"]:not(.gos-search-input):not(.gos-fm-addressbar):not(.gos-fd-addressbar),
-input[type="password"],
-input[type="number"],
-input[type="email"],
-input[type="url"],
-input[type="tel"],
-input[type="date"],
-input[type="time"],
-input[type="datetime-local"],
-input[type="month"],
-input[type="week"],
-select,
-textarea:not(.gos-edit-content):not(.gos-notepad-content) {
+:where(.os-app-host, .gos-messagebox) input[type="text"]:not(.gos-search-input):not(.gos-fm-addressbar):not(.gos-fd-addressbar),
+:where(.os-app-host, .gos-messagebox) input[type="search"]:not(.gos-search-input):not(.gos-fm-addressbar):not(.gos-fd-addressbar),
+:where(.os-app-host, .gos-messagebox) input[type="password"],
+:where(.os-app-host, .gos-messagebox) input[type="number"],
+:where(.os-app-host, .gos-messagebox) input[type="email"],
+:where(.os-app-host, .gos-messagebox) input[type="url"],
+:where(.os-app-host, .gos-messagebox) input[type="tel"],
+:where(.os-app-host, .gos-messagebox) input[type="date"],
+:where(.os-app-host, .gos-messagebox) input[type="time"],
+:where(.os-app-host, .gos-messagebox) input[type="datetime-local"],
+:where(.os-app-host, .gos-messagebox) input[type="month"],
+:where(.os-app-host, .gos-messagebox) input[type="week"],
+:where(.os-app-host, .gos-messagebox) select,
+:where(.os-app-host, .gos-messagebox) textarea:not(.gos-edit-content):not(.gos-notepad-content) {
     background: var(--color-bg-input);
     border: 1px solid var(--color-border);
     border-radius: var(--border-radius-input);
@@ -180,39 +180,39 @@ textarea:not(.gos-edit-content):not(.gos-notepad-content) {
 }
 
 .gos-w32-input:hover,
-input[type="text"]:not(.gos-search-input):not(.gos-fm-addressbar):not(.gos-fd-addressbar):hover,
-input[type="search"]:not(.gos-search-input):not(.gos-fm-addressbar):not(.gos-fd-addressbar):hover,
-input[type="password"]:hover,
-input[type="number"]:hover,
-input[type="email"]:hover,
-input[type="url"]:hover,
-input[type="tel"]:hover,
-input[type="date"]:hover,
-input[type="time"]:hover,
-input[type="datetime-local"]:hover,
-input[type="month"]:hover,
-input[type="week"]:hover,
-select:hover,
-textarea:not(.gos-edit-content):not(.gos-notepad-content):hover {
+:where(.os-app-host, .gos-messagebox) input[type="text"]:not(.gos-search-input):not(.gos-fm-addressbar):not(.gos-fd-addressbar):hover,
+:where(.os-app-host, .gos-messagebox) input[type="search"]:not(.gos-search-input):not(.gos-fm-addressbar):not(.gos-fd-addressbar):hover,
+:where(.os-app-host, .gos-messagebox) input[type="password"]:hover,
+:where(.os-app-host, .gos-messagebox) input[type="number"]:hover,
+:where(.os-app-host, .gos-messagebox) input[type="email"]:hover,
+:where(.os-app-host, .gos-messagebox) input[type="url"]:hover,
+:where(.os-app-host, .gos-messagebox) input[type="tel"]:hover,
+:where(.os-app-host, .gos-messagebox) input[type="date"]:hover,
+:where(.os-app-host, .gos-messagebox) input[type="time"]:hover,
+:where(.os-app-host, .gos-messagebox) input[type="datetime-local"]:hover,
+:where(.os-app-host, .gos-messagebox) input[type="month"]:hover,
+:where(.os-app-host, .gos-messagebox) input[type="week"]:hover,
+:where(.os-app-host, .gos-messagebox) select:hover,
+:where(.os-app-host, .gos-messagebox) textarea:not(.gos-edit-content):not(.gos-notepad-content):hover {
     border-color: #666;
     background: #383838;
 }
 
 .gos-w32-input:focus,
-input[type="text"]:not(.gos-search-input):not(.gos-fm-addressbar):not(.gos-fd-addressbar):focus,
-input[type="search"]:not(.gos-search-input):not(.gos-fm-addressbar):not(.gos-fd-addressbar):focus,
-input[type="password"]:focus,
-input[type="number"]:focus,
-input[type="email"]:focus,
-input[type="url"]:focus,
-input[type="tel"]:focus,
-input[type="date"]:focus,
-input[type="time"]:focus,
-input[type="datetime-local"]:focus,
-input[type="month"]:focus,
-input[type="week"]:focus,
-select:focus,
-textarea:not(.gos-edit-content):not(.gos-notepad-content):focus {
+:where(.os-app-host, .gos-messagebox) input[type="text"]:not(.gos-search-input):not(.gos-fm-addressbar):not(.gos-fd-addressbar):focus,
+:where(.os-app-host, .gos-messagebox) input[type="search"]:not(.gos-search-input):not(.gos-fm-addressbar):not(.gos-fd-addressbar):focus,
+:where(.os-app-host, .gos-messagebox) input[type="password"]:focus,
+:where(.os-app-host, .gos-messagebox) input[type="number"]:focus,
+:where(.os-app-host, .gos-messagebox) input[type="email"]:focus,
+:where(.os-app-host, .gos-messagebox) input[type="url"]:focus,
+:where(.os-app-host, .gos-messagebox) input[type="tel"]:focus,
+:where(.os-app-host, .gos-messagebox) input[type="date"]:focus,
+:where(.os-app-host, .gos-messagebox) input[type="time"]:focus,
+:where(.os-app-host, .gos-messagebox) input[type="datetime-local"]:focus,
+:where(.os-app-host, .gos-messagebox) input[type="month"]:focus,
+:where(.os-app-host, .gos-messagebox) input[type="week"]:focus,
+:where(.os-app-host, .gos-messagebox) select:focus,
+:where(.os-app-host, .gos-messagebox) textarea:not(.gos-edit-content):not(.gos-notepad-content):focus {
     border-color: var(--accent-color) !important;
     box-shadow: 0 0 0 1px var(--accent-color);
 }

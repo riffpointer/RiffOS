@@ -1,3 +1,12 @@
+import { stateElement } from '../../src/shell/AppState';
+import { registry } from '../../src/core/registry';
+import { fs } from '../../src/core/fileSystem';
+import { AppRegistry, launchFileManager, launchCommandPrompt, launchNotepad, setWallpaper, lockScreen, systemSleep, aboutGlitterOS } from '../../src/core/appServices';
+import { gosShowContextMenu } from '../../ui/components/popupMenuManager.js';
+import { buildAppMenuBar } from '../../ui/components/menuBar.js';
+import { Markdown } from '../../core/services/markdown.js';
+import './styles.css';
+
 // ── Assistant App — AI Chatbot Powered by Gemini ──────────────────────────────
 
 const SYSTEM_PROMPT = `You are the glitterOS Assistant, a powerful and helpful AI agent designed to control the glitterOS desktop environment.
@@ -36,7 +45,7 @@ AVAILABLE TOOLS:
 
 Always be supportive, concise, and efficient. If you perform an action, briefly tell the user what you did. If a command fails, you will receive feedback and should try to correct your approach.`;
 
-function launchAssistant() {
+export function launchAssistant(wm) {
     const container = document.createElement('div');
     container.className = 'gos-assistant';
 
@@ -162,9 +171,10 @@ function launchAssistant() {
             item.className = 'gos-assistant-history-item' + (t.id === _activeThreadId ? ' active' : '');
             item.innerHTML = `
                 <i class="bi ${t.temporary ? 'bi-incognito' : 'bi-chat-left-text'}"></i>
-                <span style="flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${t.title}</span>
+                <span style="flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"></span>
                 <button class="delete-btn" title="Delete Chat"><i class="bi bi-trash"></i></button>
             `;
+            item.querySelector('span').textContent = t.title;
             item.onclick = (e) => {
                 if (e.target.closest('.delete-btn')) {
                     deleteThread(t.id);
@@ -200,50 +210,72 @@ function launchAssistant() {
         return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br>');
     }
 
+    // Parse tool calls before Markdown to preserve quoted paths and multiline file contents.
+    const toolCall = /gOS_MCPCmd::(\w+)\((?:\x60\x60[\s\S]*?\x60\x60|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[^)"'\x60])*\)/g;
+
+    function renderReply(bubble, msg, streaming = false) {
+        bubble.replaceChildren();
+        let offset = 0, index = 0;
+        const markdown = text => {
+            if (text.trim()) bubble.insertAdjacentHTML('beforeend', parseMarkdown(text));
+        };
+        for (const match of msg.text.matchAll(toolCall)) {
+            markdown(msg.text.slice(offset, match.index));
+            const func = match[1];
+            const result = msg.commandResults?.[index];
+            const pill = document.createElement('span');
+            pill.className = 'gos-assistant-cmd-feedback';
+            if (!result) {
+                pill.classList.add('shimmering');
+                pill.textContent = getFriendlyName(func) + '...';
+            } else if (!result.success) {
+                pill.classList.add('error');
+                pill.textContent = 'Error: ' + result.message;
+            } else {
+                pill.classList.add('completed');
+                pill.textContent = getPastTenseFriendlyName(func) + '.';
+                if (func === 'save_to_file' && result.path) {
+                    pill.textContent = 'File saved to ' + result.path + '. ';
+                    const link = document.createElement('span');
+                    link.className = 'gos-assistant-save-link';
+                    link.textContent = 'Click to open.';
+                    link.onclick = () => intelligentOpen(result.path);
+                    pill.append(link);
+                }
+            }
+            bubble.append(pill);
+            offset = match.index + match[0].length;
+            index++;
+        }
+        const rest = msg.text.slice(offset);
+        markdown(streaming ? rest.split('gOS_MCPCmd::')[0] : rest);
+        for (const src of msg.images || []) {
+            const img = document.createElement('img');
+            img.src = src;
+            img.style.cssText = 'max-width:100%;border-radius:4px;margin-top:8px;display:block;';
+            bubble.append(img);
+        }
+    }
+
     function renderMessages() {
         messagesContainer.innerHTML = '';
         const thread = _threads.find(t => t.id === _activeThreadId);
         if (!thread) return;
 
         if (thread.messages.length === 0) {
-            const welcome = document.createElement('div');
-            welcome.className = 'gos-assistant-welcome';
-            welcome.innerHTML = `
-                <i class="ri-sparkling-fill"></i>
-                <h2>New Chat</h2>
-            `;
-            messagesContainer.appendChild(welcome);
+            messagesContainer.appendChild(stateElement({ icon: 'ri-sparkling-fill', title: 'New chat',
+                detail: 'Ask a question, open an app, or save a note.' }));
             return;
         }
 
         thread.messages.forEach(msg => {
             const bubble = document.createElement('div');
             bubble.className = `gos-assistant-bubble ${msg.role === 'user' ? 'user' : (msg.isError ? 'error' : 'ai')}`;
-            if (msg.role === 'user' || msg.isError) bubble.textContent = msg.text;
-            else {
-                let displayHtml = parseMarkdown(msg.text);
-                let cmdCount = 0;
-                displayHtml = displayHtml.replace(/gOS_MCPCmd::([a-zA-Z0-9_]+)\(([\s\S]*?)\)/g, (match, func, args) => {
-                    const cmdIdx = cmdCount++;
-                    const id = `cmd-${msg.turnId || 'hist'}-${cmdIdx}`;
-                    const res = msg.commandResults ? msg.commandResults[cmdIdx] : null;
-
-                    if (res) {
-                        if (res.success) {
-                            if (res.func === 'save_to_file' && res.path) {
-                                // Direct string for history/re-render, handle backslashes
-                                const safePath = res.path.replace(/\\/g, '\\\\');
-                                return `<span id="${id}" class="gos-assistant-cmd-feedback completed">File saved to ${res.path}. <span class="gos-assistant-save-link" onclick="event.stopPropagation(); if(typeof intelligentOpen === 'function') intelligentOpen('${safePath}')">Click to open.</span></span>`;
-                            }
-                            return `<span id="${id}" class="gos-assistant-cmd-feedback completed">${getPastTenseFriendlyName(func)}.</span>`;
-                        } else {
-                            return `<span id="${id}" class="gos-assistant-cmd-feedback error">Error: ${res.message}</span>`;
-                        }
-                    }
-                    return `<span id="${id}" class="gos-assistant-cmd-feedback shimmering">${getFriendlyName(func)}...</span>`;
-                });
-                bubble.innerHTML = displayHtml;
-            }
+            if (msg.isError) {
+                bubble.append(stateElement({ icon: 'ri-error-warning-line', title: 'Couldn’t get a response',
+                    detail: msg.text.replace(/^Error: /, ''), error: true }));
+            } else if (msg.role === 'user') bubble.textContent = msg.text;
+            else renderReply(bubble, msg);
             messagesContainer.appendChild(bubble);
         });
 
@@ -256,7 +288,7 @@ function launchAssistant() {
         messagesContainer.scrollTop = messagesContainer.scrollHeight;
     }
 
-    async function handleSend(overrideText = null) {
+    async function handleSend(overrideText = null, retries = 0) {
         const text = overrideText || inputArea.value.trim();
         if (!text || _isThinking) return;
 
@@ -315,12 +347,13 @@ function launchAssistant() {
             renderMessages();
             const bubble = messagesContainer.lastElementChild;
 
+            let pending = '';
             let hasContent = false;
             while (true) {
                 const { done, value } = await reader.read();
-                if (done) break;
-                const chunk = decoder.decode(value);
-                const lines = chunk.split('\n');
+                pending += decoder.decode(value, { stream: !done });
+                const lines = pending.split('\n');
+                pending = done ? '' : lines.pop();
                 for (const line of lines) {
                     if (line.startsWith('data: ')) {
                         try {
@@ -340,46 +373,39 @@ function launchAssistant() {
                                 }
                             });
 
-                            // Re-render with real-time friendly command replacements
-                            let cmdCount = 0;
-                            let streamingHtml = parseMarkdown(aiMsg.text);
-                            streamingHtml = streamingHtml.replace(/gOS_MCPCmd::([a-zA-Z0-9_]+)\(([\s\S]*?)\)/g, (match, func) => {
-                                const id = `cmd-${aiMsg.turnId}-${cmdCount++}`;
-                                return `<span id="${id}" class="gos-assistant-cmd-feedback shimmering">${getFriendlyName(func)}...</span>`;
-                            });
-                            bubble.innerHTML = streamingHtml;
-                            aiMsg.images.forEach(src => {
-                                const img = document.createElement('img');
-                                img.src = src;
-                                img.style.cssText = 'max-width:100%;border-radius:4px;margin-top:8px;display:block;';
-                                bubble.appendChild(img);
-                            });
+                            renderReply(bubble, aiMsg, true);
                             messagesContainer.scrollTop = messagesContainer.scrollHeight;
                         } catch (e) { }
                     }
                 }
+                if (done) break;
             }
 
             if (aiMsg.text.includes('gOS_MCPCmd::')) {
-                const commands = aiMsg.text.match(/gOS_MCPCmd::[a-zA-Z0-9_]+\(.*\)/g);
+                const commands = aiMsg.text.match(toolCall);
                 if (commands) {
                     const results = [];
                     for (let i = 0; i < commands.length; i++) {
-                        results.push(await processCommand(commands[i], `cmd-${aiMsg.turnId}-${i}`));
+                        results.push(await processCommand(commands[i]));
                     }
                     aiMsg.commandResults = results;
                     if (!thread.temporary) saveHistory();
 
                     const failures = results.filter(r => !r.success);
-                    if (failures.length > 0) {
+                    if (failures.length > 0 && retries < 2) {
                         const errorMsg = failures.map(f => f.message).join('; ');
-                        setTimeout(() => handleSend(`System Error: ${errorMsg}. Please adjust and retry.`), 500);
+                        setTimeout(() => {
+                            if (_activeThreadId === thread.id && container.isConnected) {
+                                handleSend(`System Error: ${errorMsg}. Please adjust and retry.`, retries + 1);
+                            }
+                        }, 500);
                     }
                 }
             }
 
             if (!hasContent) {
-                aiMsg.text = "Model did not produce any output.";
+                aiMsg.isError = true;
+                aiMsg.text = "No response arrived. Try rephrasing your message.";
             }
 
             if (!thread.temporary) saveHistory();
@@ -462,7 +488,7 @@ function launchAssistant() {
         return map[func] || func.replace(/_/g, ' ') + 'ed';
     }
 
-    async function processCommand(cmdStr, elId) {
+    async function processCommand(cmdStr) {
         const startTime = Date.now();
         // Support double backticks for multiline strings
         const match = cmdStr.match(/gOS_MCPCmd::([a-zA-Z0-9_]+)\(([\s\S]*)\)/);
@@ -515,7 +541,7 @@ function launchAssistant() {
                     if (typeof launchCommandPrompt === 'function') launchCommandPrompt(args[0]);
                     break;
                 case 'open_menu':
-                    const btn = document.querySelector('.gos-mbar-item');
+                    const btn = document.querySelector('.os-menubar button');
                     if (btn) btn.click();
                     break;
                 case 'open_folder_in_explorer':
@@ -554,29 +580,7 @@ function launchAssistant() {
             console.error('Assistant command failed:', e);
         }
 
-        // Finalize feedback after at least 2 seconds
-        const elapsed = Date.now() - startTime;
-        const remaining = Math.max(0, 2000 - elapsed);
-        setTimeout(() => {
-            const el = document.getElementById(elId);
-            if (el) {
-                el.classList.remove('shimmering');
-                if (result.success) {
-                    el.classList.add('completed');
-                    if (func === 'save_to_file' && result.path) {
-                        const safePath = result.path.replace(/\\/g, '\\\\');
-                        el.innerHTML = `File saved to ${result.path}. <span class="gos-assistant-save-link">Click to open.</span>`;
-                        el.onclick = () => { intelligentOpen(result.path); };
-                    } else {
-                        el.textContent = getPastTenseFriendlyName(func) + '.';
-                    }
-                } else {
-                    el.classList.add('error');
-                    el.textContent = `Error: ${result.message}`;
-                }
-            }
-        }, remaining);
-
+        await new Promise(resolve => setTimeout(resolve, Math.max(0, 2000 - (Date.now() - startTime))));
         return result;
     }
 
@@ -663,7 +667,8 @@ function launchAssistant() {
             async function updateModels(key) {
                 updateVisibility();
                 if (key.length < 10) return;
-                statusText.textContent = 'Fetching models...';
+                statusText.classList.add('os-shimmer');
+                statusText.textContent = 'Fetching models…';
                 try {
                     const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${key}`);
                     const data = await res.json();
@@ -676,8 +681,10 @@ function launchAssistant() {
                         statusText.style.color = '#f44336';
                     }
                 } catch (e) {
-                    statusText.textContent = 'Network error';
-                    statusText.style.color = '#f44336';
+                    statusText.textContent = 'Couldn’t load models. Check your connection and try again.';
+                    statusText.style.color = '#ffb5af';
+                } finally {
+                    statusText.classList.remove('os-shimmer');
                 }
             }
 
@@ -749,7 +756,7 @@ function launchAssistant() {
     win.appMenu = [
         { label: 'Clear History', action: () => clearAllHistory() }
     ];
-    wm.updateMenubarLabel();
+
 
     if (_threads.length > 0) {
         _activeThreadId = _threads[0].id;
@@ -759,5 +766,3 @@ function launchAssistant() {
 
     renderHistory(); renderMessages();
 }
-
-AppRegistry.register({ id: 'assistant', name: 'Assistant', exe: 'assistant.exe', icon: 'ri-sparkling-fill', launch: launchAssistant, desktopShortcut: true });

@@ -1,3 +1,10 @@
+import { stateElement } from '../../src/shell/AppState';
+import { registry } from '../../src/core/registry';
+import { AppRegistry, getFullIcon, setWallpaper } from '../../src/core/appServices';
+import { Widgets } from '../../ui/components/widgets.js';
+import { gosShowContextMenu } from '../../ui/components/popupMenuManager.js';
+import './styles.css';
+
 /**
  * glitterOS Control Panel
  */
@@ -11,7 +18,7 @@ const STOCK_WALLPAPERS = [
     { name: 'Desert Dunes', url: 'https://images.unsplash.com/photo-1473580044384-7ba9967e16a0?q=80&w=2070&auto=format&fit=crop' }
 ];
 
-function launchControlPanel() {
+export function launchControlPanel(wm) {
     const container = document.createElement('div');
     container.className = 'gos-cp';
 
@@ -79,7 +86,7 @@ function launchControlPanel() {
 
             const items = [
                 { label: 'Home screen', icon: 'bi-display', action: () => setWallpaper(url) },
-                { label: 'Lock screen', icon: 'bi-lock', action: () => registry.set('Software.GlitterOS.Personalization.LockScreenWallpaper', url) }
+                { label: 'Lock screen', icon: 'bi-lock', action: () => setWallpaper(url, 'lock') }
             ];
 
             items.forEach(item => {
@@ -156,10 +163,18 @@ function launchControlPanel() {
                         };
 
                         const img = new Image();
-                        img.src = wall.url;
+                        thumb.classList.add('os-shimmer');
                         img.onload = () => {
-                            setTimeout(() => thumb.classList.add('loaded'), idx * 20);
+                            thumb.classList.remove('os-shimmer');
+                            thumb.classList.add('loaded');
                         };
+                        img.onerror = () => {
+                            thumb.classList.remove('os-shimmer');
+                            thumb.classList.add('loaded', 'load-error');
+                            thumb.textContent = 'Retry preview';
+                            thumb.onclick = () => renderWallpaperProvider('unsplash');
+                        };
+                        img.src = wall.url;
 
                         grid.appendChild(thumb);
                     });
@@ -198,7 +213,7 @@ function launchControlPanel() {
                     cursor:pointer;font-size:0.9rem;color:#ccc;position:relative;overflow:hidden;
                 `;
                 uploadBtn.innerHTML = '<i class="ri-upload-cloud-2-line" style="font-size:1.4rem;color:var(--accent-color);"></i> Upload image...';
-                Widgets.registerTileEffect(uploadBtn, { tilt: true, ripple: true, glow: true, liveTilt: true });
+                Widgets.registerTileEffect(uploadBtn);
 
                 const fileInput = document.createElement('input');
                 fileInput.type = 'file';
@@ -211,13 +226,21 @@ function launchControlPanel() {
                     const file = fileInput.files[0];
                     if (!file) return;
 
-                    // Show processing state
+                    uploadBtn.classList.add('os-shimmer');
+                    const failed = () => {
+                        uploadBtn.classList.remove('os-shimmer');
+                        uploadBtn.textContent = 'Unable to read image. Choose another file.';
+                        fileInput.value = '';
+                    };
                     uploadBtn.innerHTML = '<i class="ri-loader-4-line" style="font-size:1.4rem;color:var(--accent-color);animation:spin 1s linear infinite;"></i> Processing...';
 
                     const reader = new FileReader();
+                    reader.onerror = failed;
                     reader.onload = (ev) => {
                         const img = new Image();
+                        img.onerror = failed;
                         img.onload = () => {
+                            uploadBtn.classList.remove('os-shimmer');
                             // Compress and resize
                             const canvas = document.createElement('canvas');
                             const MAX_DIM = 1920;
@@ -554,10 +577,8 @@ function launchControlPanel() {
         });
 
         if (apps.length === 0) {
-            const empty = document.createElement('div');
-            empty.style.cssText = 'padding:20px;text-align:center;color:#666;font-size:0.85rem;';
-            empty.textContent = 'No applications installed.';
-            listContainer.appendChild(empty);
+            listContainer.appendChild(stateElement({ icon: 'ri-apps-line', title: 'No installed apps',
+                detail: 'Applications will appear here when installed.' }));
         }
 
         parent.appendChild(listContainer);
@@ -579,8 +600,8 @@ function launchControlPanel() {
                         icon: 'bi-exclamation-triangle-fill',
                         onYes: () => {
                             AppRegistry.unregister(app.id);
-                            gosInitDesktopIcons();
-                            if (typeof refreshSearchAppList === 'function') refreshSearchAppList();
+
+
                             renderSection('apps');
                         }
                     });
@@ -614,12 +635,3 @@ function launchControlPanel() {
 
     renderSection('personalization');
 }
-
-AppRegistry.register({
-    id: 'controlpanel',
-    name: 'Control Panel',
-    exe: 'control.exe',
-    icon: 'ri-settings-3-line',
-    launch: () => launchControlPanel(),
-    desktopShortcut: true
-});

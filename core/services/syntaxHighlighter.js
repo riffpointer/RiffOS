@@ -201,4 +201,4 @@ const SyntaxHighlighter = (() => {
     return { detectLanguage, highlight };
 })();
 
-window.SyntaxHighlighter = SyntaxHighlighter;
+export { SyntaxHighlighter };

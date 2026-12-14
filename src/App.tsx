@@ -109,7 +109,7 @@ export function App() {
 
   return (
     <div
-      class="os-root"
+      class={`os-root ${state.switcherOpen ? 'switching' : ''}`}
       style={{ filter: filters.length > 0 ? filters.join(' ') : undefined }}
     >
       <MenuBar />

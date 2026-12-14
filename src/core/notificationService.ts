@@ -68,9 +68,10 @@ class NotificationService {
     eventBus.publish('notifications:updated', { items: this.items, toasts: this.toasts });
   }
 
-  clearAll(): void {
-    this.items = [];
-    this.toasts = [];
+  clearAll(ids = this.items.map(item => item.id)): void {
+    const removed = new Set(ids);
+    this.items = this.items.filter(item => !removed.has(item.id));
+    this.toasts = this.toasts.filter(item => !removed.has(item.id));
     eventBus.publish('notifications:updated', { items: this.items, toasts: this.toasts });
   }
 

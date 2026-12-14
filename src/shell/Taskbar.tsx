@@ -1,4 +1,5 @@
 import { useRef, useState } from 'preact/hooks';
+import { StartMenu } from './StartMenu';
 import { appRegistry } from '../core/appRegistry';
 import { windowStore, useWindowStore } from '../core/windowStore';
 
@@ -26,22 +27,24 @@ export function Taskbar() {
   return (
     <>
       <nav class="os-taskbar" aria-label="Taskbar">
+        <StartMenu />
         <button
           type="button"
-          class="os-taskbar-search"
+          class="os-taskbar-search search-box"
           style={state.searchOpen ? { backgroundColor: 'rgba(255, 255, 255, 0.15)', color: '#fff' } : undefined}
           title="Search (Alt + S)"
           onClick={() => windowStore.setPartial({ searchOpen: !state.searchOpen })}
         >
-          <i class="ri-search-line" />
+          <i class="ri-search-line" /><span>Search RiffOS</span>
         </button>
 
+        <div class="os-running-apps">
         {state.windows.map((win) => {
           const app = appRegistry.get(win.appId);
           const isActive = state.activeWindowId === win.id && !win.minimized;
           return (
             <button
-              key={win.id}
+              key={win.id} data-task={win.id}
               type="button"
               class={`os-taskbar-item ${isActive ? 'active' : ''}`}
               onClick={() => {
@@ -56,6 +59,15 @@ export function Taskbar() {
             </button>
           );
         })}
+        </div>
+        <button class="os-taskbar-search" title="Action Centre" onClick={() => windowStore.setPartial({
+          actionCentreOpen: !state.actionCentreOpen, searchOpen: false,
+        })}><i class="ri-chat-1-line" /></button>
+        <button class="os-show-desktop" title="Show desktop" onClick={() => {
+          const apps = state.windows.filter(w => !w.closing && !w.noControls);
+          if (apps.some(w => !w.minimized)) apps.filter(w => !w.minimized).forEach(w => windowStore.minimizeWindow(w.id));
+          else apps.sort((a, b) => a.zIndex - b.zIndex).forEach(w => windowStore.focusWindow(w.id));
+        }} />
       </nav>
 
       <div ref={sysPopRef} class="os-popover-menu" {...({ popover: 'auto' } as Record<string, unknown>)}>
@@ -71,6 +83,7 @@ export function Taskbar() {
             >
               <i class="ri-window-line" /> Restore
             </button>
+            {!ctxWin.noControls && <>
             <button
               type="button"
               class="os-menu-item"
@@ -91,6 +104,7 @@ export function Taskbar() {
             >
               <i class="ri-checkbox-blank-line" /> {ctxWin.maximized ? 'Unmaximize' : 'Maximize'}
             </button>
+            </>}
             <div class="os-menu-sep" />
             <button
               type="button"
