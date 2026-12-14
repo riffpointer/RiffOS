@@ -251,30 +251,6 @@ export default function AssistantApp(_props: AppProps) {
 
   return (
     <div class="app-shell">
-      <div class="app-toolbar">
-        <button type="button" class="os-btn primary" onClick={() => createChat(false)}>
-          <i class="ri-add-line" /> New Chat
-        </button>
-        <button type="button" class="os-btn" onClick={() => createChat(true)}>
-          <i class="ri-spy-line" /> Temporary Chat
-        </button>
-        <button type="button" class="os-btn" onClick={() => void clearHistory()}>
-          <i class="ri-delete-bin-line" /> Clear History
-        </button>
-        <div style={{ flex: 1 }} />
-        <button
-          type="button"
-          class="os-btn"
-          onClick={() => {
-            const next = !showPrefs;
-            setShowPrefs(next);
-            if (next && apiKey) void fetchModels(apiKey);
-          }}
-        >
-          <i class="ri-settings-4-line" /> Preferences
-        </button>
-      </div>
-
       {showPrefs ? (
         <div class="app-main" style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '12px', maxWidth: '480px' }}>
           <h3 style={{ margin: 0 }}>Assistant Preferences</h3>
@@ -319,37 +295,61 @@ export default function AssistantApp(_props: AppProps) {
           </button>
         </div>
       ) : (
-        <div class="app-split">
-          <aside class="app-sidebar" style={{ width: '200px' }}>
-            {threads.map((t) => (
-              <div key={t.id} style={{ display: 'flex', alignItems: 'center', gap: '2px' }}>
-                <button
-                  type="button"
-                  class={`app-sidebar-item ${t.id === activeId ? 'active' : ''}`}
-                  style={{ flex: 1, minWidth: 0 }}
-                  onClick={() => setActiveId(t.id)}
-                >
-                  <i class={t.temp ? 'ri-spy-line' : 'ri-chat-3-line'} />
-                  <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t.title}</span>
-                </button>
-                <button
-                  type="button"
-                  style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)', padding: '4px' }}
-                  title="Delete Chat"
-                  onClick={() => void deleteThread(t.id, t.temp)}
-                >
-                  <i class="ri-delete-bin-6-line" style={{ fontSize: '13px' }} />
-                </button>
-              </div>
-            ))}
+        <div class="app-split" style={{ background: '#1c1c1c' }}>
+          <aside class="app-sidebar" style={{ width: '215px', background: '#222222', borderRight: '1px solid #333', padding: '10px', gap: '8px' }}>
+            <button type="button" class="os-btn" style={{ width: '100%', padding: '8px' }} onClick={() => createChat(false)}>
+              <i class="ri-add-line" /> New Chat
+            </button>
+            <button type="button" class="os-btn" style={{ width: '100%', padding: '8px' }} onClick={() => createChat(true)}>
+              <i class="ri-spy-line" /> Temporary Chat
+            </button>
+            <div style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '2px', marginTop: '4px' }}>
+              {threads.map((t) => (
+                <div key={t.id} style={{ display: 'flex', alignItems: 'center', gap: '2px' }}>
+                  <button
+                    type="button"
+                    class={`app-sidebar-item ${t.id === activeId ? 'active' : ''}`}
+                    style={{ flex: 1, minWidth: 0, borderRadius: 0 }}
+                    onClick={() => setActiveId(t.id)}
+                  >
+                    <i class={t.temp ? 'ri-spy-line' : 'ri-chat-3-line'} />
+                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t.title}</span>
+                  </button>
+                  <button
+                    type="button"
+                    style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#888', padding: '4px' }}
+                    title="Delete Chat"
+                    onClick={() => void deleteThread(t.id, t.temp)}
+                  >
+                    <i class="ri-delete-bin-6-line" style={{ fontSize: '13px' }} />
+                  </button>
+                </div>
+              ))}
+            </div>
+            <div style={{ borderTop: '1px solid #333', paddingTop: '8px', display: 'flex', gap: '6px' }}>
+              <button
+                type="button"
+                class="os-btn"
+                style={{ flex: 1, fontSize: '12px' }}
+                onClick={() => {
+                  setShowPrefs(true);
+                  if (apiKey) void fetchModels(apiKey);
+                }}
+              >
+                <i class="ri-settings-4-line" /> Prefs
+              </button>
+              <button type="button" class="os-btn" style={{ flex: 1, fontSize: '12px' }} onClick={() => void clearHistory()}>
+                <i class="ri-delete-bin-line" /> Clear
+              </button>
+            </div>
           </aside>
 
           <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
             <div style={{ flex: 1, overflowY: 'auto', padding: '16px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
               {!activeThread || activeThread.messages.length === 0 ? (
-                <div style={{ textAlign: 'center', color: 'var(--text-muted)', marginTop: '48px', fontSize: '13px' }}>
-                  <i class="ri-sparkling-2-fill" style={{ fontSize: '32px', color: 'var(--accent)', display: 'block', marginBottom: '8px' }} />
-                  Ask RiffOS Assistant anything or configure your Gemini API key in Preferences.
+                <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: 'rgba(255,255,255,0.28)', gap: '10px' }}>
+                  <i class="ri-sparkling-fill" style={{ fontSize: '42px' }} />
+                  <div style={{ fontSize: '18px', fontWeight: 400 }}>New Chat</div>
                 </div>
               ) : (
                 activeThread.messages.map((m, idx) => (

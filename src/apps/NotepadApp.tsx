@@ -134,7 +134,7 @@ export default function NotepadApp({ winId, args }: AppProps) {
         }
       }}
     >
-      <div class="app-toolbar" style={{ padding: '2px 8px', gap: '2px' }}>
+      <div class="app-toolbar" style={{ padding: '2px 8px', gap: '2px', background: '#252526', borderBottom: '1px solid #333' }}>
         <button type="button" class="os-btn" style={{ border: 'none', background: 'transparent' }} onClick={(e) => openMenu(filePopRef, e.currentTarget)}>
           File
         </button>
@@ -217,7 +217,19 @@ export default function NotepadApp({ winId, args }: AppProps) {
           ))}
         </div>
 
-        <div style={{ flex: 1, position: 'relative', overflow: 'hidden' }}>
+        <div style={{ flex: 1, position: 'relative', overflow: 'hidden', background: '#1e1e1e' }}>
+          <div
+            aria-hidden="true"
+            style={{
+              position: 'absolute',
+              left: 0,
+              right: 0,
+              top: `${10 + (cursorLine - 1) * 19.5}px`,
+              height: '19.5px',
+              background: 'rgba(255, 255, 255, 0.04)',
+              pointerEvents: 'none',
+            }}
+          />
           <pre
             ref={preRef}
             aria-hidden="true"

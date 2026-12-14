@@ -2,18 +2,19 @@ import { useState } from 'preact/hooks';
 import { appRegistry, type AppProps } from '../core/appRegistry';
 import { processManager } from '../core/processManager';
 import { registry } from '../core/registry';
+import { tileHandlers } from '../core/tileEffect';
 import { windowStore, useWindowStore } from '../core/windowStore';
 
-type Section = 'background' | 'appearance' | 'windows' | 'apps' | 'system' | 'privacy';
+type Section = 'background' | 'appearance' | 'windows' | 'system' | 'apps' | 'privacy';
 
 const STOCK_WALLPAPERS = [
-  { name: 'RiffOS Default', url: 'res/wallpaper.svg' },
   { name: 'Mountain Lake', url: 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=1600&q=80' },
   { name: 'Starry Night', url: 'https://images.unsplash.com/photo-1519681393784-d120267933ba?w=1600&q=80' },
   { name: 'Cyberpunk City', url: 'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=1600&q=80' },
   { name: 'Abstract Flow', url: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=1600&q=80' },
   { name: 'Foggy Forest', url: 'https://images.unsplash.com/photo-1448375240586-882707db888b?w=1600&q=80' },
   { name: 'Desert Dunes', url: 'https://images.unsplash.com/photo-1509316975850-ff9c5deb0cd9?w=1600&q=80' },
+  { name: 'RiffOS Default', url: 'res/wall.webp' },
 ];
 
 const DEFAULT_EXTENSIONS = ['txt', 'md', 'smc', 'html', 'js', 'css', 'json', 'bat', 'jpg', 'png', 'mp3', 'mp4', 'log'];
@@ -100,68 +101,83 @@ export default function ControlPanelApp({ args }: AppProps) {
   const isCustomWp = state.wallpaper.startsWith('data:');
 
   return (
-    <div class="app-split">
-      <aside class="app-sidebar">
+    <div class="app-split" style={{ background: '#1c1c1c' }}>
+      <aside class="app-sidebar" style={{ width: '215px', background: '#222222', borderRight: '1px solid #333', padding: '8px 0' }}>
         {(
           [
             ['background', 'ri-image-line', 'Background'],
             ['appearance', 'ri-palette-line', 'Appearance'],
             ['windows', 'ri-window-line', 'Window Management'],
-            ['apps', 'ri-apps-line', 'Applications'],
             ['system', 'ri-computer-line', 'System'],
-            ['privacy', 'ri-shield-check-line', 'Privacy & Security'],
+            ['apps', 'ri-apps-line', 'Applications'],
+            ['privacy', 'ri-shield-keyhole-line', 'Privacy & Security'],
           ] as const
-        ).map(([id, icon, label]) => (
-          <button
-            key={id}
-            type="button"
-            class={`app-sidebar-item ${section === id ? 'active' : ''}`}
-            onClick={() => setSection(id)}
-          >
-            <i class={icon} />
-            <span>{label}</span>
-          </button>
-        ))}
+        ).map(([id, icon, label]) => {
+          const active = section === id;
+          return (
+            <button
+              key={id}
+              type="button"
+              class="win10-tile"
+              {...tileHandlers()}
+              onClick={() => setSection(id)}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '12px',
+                width: '100%',
+                padding: '11px 16px',
+                border: 'none',
+                borderLeft: active ? '3px solid var(--accent)' : '3px solid transparent',
+                background: active ? 'var(--accent-soft)' : 'transparent',
+                color: '#fff',
+                fontSize: '13px',
+                textAlign: 'left',
+                cursor: 'pointer',
+              }}
+            >
+              <i class={icon} style={{ fontSize: '16px', opacity: 0.9 }} />
+              <span>{label}</span>
+            </button>
+          );
+        })}
       </aside>
 
-      <div class="app-main" style={{ padding: '20px' }}>
+      <div class="app-main" style={{ padding: '24px 28px', background: '#1c1c1c' }}>
         {section === 'background' && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <h2 style={{ margin: 0, fontSize: '18px' }}>Background</h2>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
+            <h2 style={{ margin: 0, fontSize: '24px', fontWeight: 300 }}>Background</h2>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '18px' }}>
+              <span style={{ fontSize: '13px', color: '#ccc', width: '90px' }}>Wallpaper Source</span>
               <select
                 class="os-input"
-                style={{ width: 'auto' }}
+                style={{ flex: 1, background: '#2b2b2b' }}
                 value={wpSource}
                 onChange={(e) => setWpSource((e.target as HTMLSelectElement).value as 'unsplash' | 'custom')}
               >
-                <option value="unsplash">Unsplash & Stock</option>
+                <option value="unsplash">Unsplash</option>
                 <option value="custom">Upload My Own</option>
               </select>
             </div>
 
             {wpSource === 'unsplash' ? (
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(155px, 1fr))', gap: '10px' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '14px' }}>
                 {STOCK_WALLPAPERS.map((wp) => (
                   <div
                     key={wp.url}
+                    class="win10-tile"
+                    {...tileHandlers({ tilt: true, ripple: true, glow: false })}
+                    title={wp.name}
                     style={{
-                      border: state.wallpaper === wp.url ? '2px solid var(--accent)' : '1px solid var(--border-color)',
-                      background: 'var(--bg-subtle)',
+                      aspectRatio: '16 / 9',
+                      backgroundImage: `url("${wp.url}")`,
+                      backgroundSize: 'cover',
+                      backgroundPosition: 'center',
+                      border: state.wallpaper === wp.url ? '2px solid var(--accent)' : '1px solid #333',
                       cursor: 'pointer',
                     }}
                     onClick={() => void chooseWallpaperTarget(wp.url, wp.name)}
-                  >
-                    <div
-                      style={{
-                        height: '92px',
-                        backgroundImage: `url("${wp.url}")`,
-                        backgroundSize: 'cover',
-                        backgroundPosition: 'center',
-                      }}
-                    />
-                    <div style={{ padding: '6px 8px', fontSize: '12px' }}>{wp.name}</div>
-                  </div>
+                  />
                 ))}
               </div>
             ) : (
@@ -169,11 +185,11 @@ export default function ControlPanelApp({ args }: AppProps) {
                 {isCustomWp && (
                   <div
                     style={{
-                      height: '140px',
+                      height: '160px',
                       backgroundImage: `url("${state.wallpaper}")`,
                       backgroundSize: 'cover',
                       backgroundPosition: 'center',
-                      border: '1px solid var(--border-color)',
+                      border: '1px solid #444',
                     }}
                   />
                 )}
@@ -188,9 +204,9 @@ export default function ControlPanelApp({ args }: AppProps) {
                     <button
                       type="button"
                       class="os-btn danger"
-                      onClick={() => windowStore.setWallpaper('res/wallpaper.svg', 'home')}
+                      onClick={() => windowStore.setWallpaper('res/wall.webp', 'home')}
                     >
-                      Remove Custom Wallpaper
+                      Remove custom wallpaper
                     </button>
                   )}
                 </div>
@@ -201,7 +217,7 @@ export default function ControlPanelApp({ args }: AppProps) {
 
         {section === 'appearance' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', maxWidth: '420px' }}>
-            <h2 style={{ margin: 0, fontSize: '18px' }}>Appearance</h2>
+            <h2 style={{ margin: 0, fontSize: '24px', fontWeight: 300 }}>Appearance</h2>
             <label style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '13px', cursor: 'pointer' }}>
               <input
                 type="checkbox"
@@ -231,7 +247,7 @@ export default function ControlPanelApp({ args }: AppProps) {
 
         {section === 'windows' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-            <h2 style={{ margin: 0, fontSize: '18px' }}>Window Management</h2>
+            <h2 style={{ margin: 0, fontSize: '24px', fontWeight: 300 }}>Window Management</h2>
             <label style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '13px', cursor: 'pointer' }}>
               <input
                 type="checkbox"
@@ -250,17 +266,34 @@ export default function ControlPanelApp({ args }: AppProps) {
 
         {section === 'apps' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-            <div style={{ display: 'flex', gap: '8px', borderBottom: '1px solid var(--border-color)', paddingBottom: '8px' }}>
+            <h2 style={{ margin: 0, fontSize: '24px', fontWeight: 300 }}>Applications</h2>
+            <div style={{ display: 'flex', gap: '16px', borderBottom: '1px solid #333' }}>
               <button
                 type="button"
-                class={`os-btn ${appsTab === 'installed' ? 'primary' : ''}`}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  borderBottom: appsTab === 'installed' ? '2px solid var(--accent)' : '2px solid transparent',
+                  padding: '8px 4px',
+                  fontSize: '13px',
+                  cursor: 'pointer',
+                  color: appsTab === 'installed' ? '#fff' : '#999',
+                }}
                 onClick={() => setAppsTab('installed')}
               >
                 Installed Apps
               </button>
               <button
                 type="button"
-                class={`os-btn ${appsTab === 'defaults' ? 'primary' : ''}`}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  borderBottom: appsTab === 'defaults' ? '2px solid var(--accent)' : '2px solid transparent',
+                  padding: '8px 4px',
+                  fontSize: '13px',
+                  cursor: 'pointer',
+                  color: appsTab === 'defaults' ? '#fff' : '#999',
+                }}
                 onClick={() => setAppsTab('defaults')}
               >
                 Default Apps
@@ -281,18 +314,13 @@ export default function ControlPanelApp({ args }: AppProps) {
                   {apps.map((app) => (
                     <tr key={app.id} onDblClick={() => processManager.launchApp(app.id)}>
                       <td>
-                        <i class={app.icon} style={{ color: app.color, marginRight: '8px' }} />
+                        <i class={app.icon} style={{ marginRight: '8px' }} />
                         {app.name}
                       </td>
-                      <td style={{ color: 'var(--text-muted)' }}>{app.exe}</td>
-                      <td style={{ color: 'var(--text-muted)' }}>System App</td>
+                      <td style={{ color: '#999' }}>{app.exe}</td>
+                      <td style={{ color: '#999' }}>System App</td>
                       <td style={{ display: 'flex', gap: '6px' }}>
-                        <button
-                          type="button"
-                          class="os-btn"
-                          style={{ padding: '2px 8px', fontSize: '12px' }}
-                          onClick={() => processManager.launchApp(app.id)}
-                        >
+                        <button type="button" class="os-btn" style={{ padding: '2px 8px', fontSize: '12px' }} onClick={() => processManager.launchApp(app.id)}>
                           Open
                         </button>
                         <button
@@ -300,11 +328,7 @@ export default function ControlPanelApp({ args }: AppProps) {
                           class="os-btn danger"
                           style={{ padding: '2px 8px', fontSize: '12px' }}
                           onClick={async () => {
-                            const res = await windowStore.messageBox(
-                              'Uninstall',
-                              `Uninstall ${app.name}?`,
-                              { buttons: 'yesno', icon: 'ri-delete-bin-line' }
-                            );
+                            const res = await windowStore.messageBox('Uninstall', `Uninstall ${app.name}?`, { buttons: 'yesno', icon: 'ri-delete-bin-line' });
                             if (res === 'yes') {
                               appRegistry.unregister(app.id);
                               setTick((t) => t + 1);
@@ -346,7 +370,7 @@ export default function ControlPanelApp({ args }: AppProps) {
 
         {section === 'system' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', fontSize: '13px' }}>
-            <h2 style={{ margin: 0, fontSize: '18px' }}>System</h2>
+            <h2 style={{ margin: 0, fontSize: '24px', fontWeight: 300 }}>System</h2>
             <label style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer' }}>
               <input
                 type="checkbox"
@@ -359,7 +383,7 @@ export default function ControlPanelApp({ args }: AppProps) {
               />
               <span>Restore open windows on startup</span>
             </label>
-            <div style={{ padding: '14px', background: 'var(--bg-subtle)', border: '1px solid var(--border-color)', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+            <div style={{ padding: '14px', background: '#252526', border: '1px solid #333', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
               <div><strong>Device Name:</strong> RiffOS-PC</div>
               <div><strong>OS:</strong> RiffOS 2.0</div>
               <div><strong>Platform:</strong> {navigator.platform}</div>
@@ -374,9 +398,9 @@ export default function ControlPanelApp({ args }: AppProps) {
         )}
 
         {section === 'privacy' && (
-          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '240px', color: 'var(--text-muted)', gap: '10px' }}>
-            <i class="ri-shield-check-line" style={{ fontSize: '42px', color: 'var(--accent)' }} />
-            <div style={{ fontSize: '15px', fontWeight: 600 }}>Privacy & Security</div>
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '240px', color: '#999', gap: '10px' }}>
+            <i class="ri-shield-keyhole-line" style={{ fontSize: '42px', color: 'var(--accent)' }} />
+            <div style={{ fontSize: '15px', fontWeight: 600, color: '#fff' }}>Privacy & Security</div>
             <div style={{ fontSize: '13px' }}>All RiffOS data is stored locally in your browser.</div>
           </div>
         )}

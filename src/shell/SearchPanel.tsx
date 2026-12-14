@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { appRegistry } from '../core/appRegistry';
 import { processManager } from '../core/processManager';
+import { tileHandlers } from '../core/tileEffect';
 import { windowStore, useWindowStore } from '../core/windowStore';
 
 function fuzzyScore(query: string, target: string): number {
@@ -35,7 +36,7 @@ export function SearchPanel() {
     return all
       .map((app) => ({
         app,
-        score: Math.max(fuzzyScore(q, app.name), fuzzyScore(q, app.exe), fuzzyScore(q, app.description) * 0.5),
+        score: Math.max(fuzzyScore(q, app.name), fuzzyScore(q, app.exe)),
       }))
       .filter((x) => x.score > 0)
       .sort((a, b) => b.score - a.score)
@@ -60,14 +61,14 @@ export function SearchPanel() {
   return (
     <>
       <div
-        style={{ position: 'fixed', inset: 0, zIndex: 3499 }}
+        style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: '40px', zIndex: 3499 }}
         onClick={() => windowStore.setPartial({ searchOpen: false })}
       />
       <div class="os-search-panel">
-        <div style={{ padding: '12px 16px 6px', fontSize: '0.78rem', fontWeight: 600, color: '#999', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-          Apps
+        <div style={{ padding: '14px 18px 8px', fontSize: '0.75rem', fontWeight: 600, color: 'rgba(255,255,255,0.65)', textTransform: 'uppercase', letterSpacing: '0.8px' }}>
+          APPS
         </div>
-        <div style={{ flex: 1, overflowY: 'auto', padding: '0 8px 8px' }}>
+        <div style={{ flex: 1, overflowY: 'auto', padding: '0 8px 8px', scrollbarColor: 'rgba(255,255,255,0.22) transparent' }}>
           {apps.length === 0 ? (
             <div style={{ padding: '24px', textAlign: 'center', color: '#888', fontSize: '13px' }}>
               No matching apps
@@ -77,16 +78,14 @@ export function SearchPanel() {
               <button
                 key={app.id}
                 type="button"
-                class={`app-sidebar-item ${idx === selectedIdx ? 'active' : ''}`}
-                style={{ width: '100%', padding: '8px 10px', borderRadius: 0 }}
+                class={`app-sidebar-item win10-tile ${idx === selectedIdx ? 'active' : ''}`}
+                style={{ width: '100%', padding: '10px 14px', borderRadius: 0, gap: '14px', color: '#fff' }}
+                {...tileHandlers()}
                 onClick={() => launch(app.id)}
                 onMouseEnter={() => setSelectedIdx(idx)}
               >
-                <i class={app.icon} style={{ color: app.color, fontSize: '20px' }} />
-                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start' }}>
-                  <span>{app.name}</span>
-                  <span style={{ fontSize: '11px', color: '#999', fontWeight: 400 }}>{app.description}</span>
-                </div>
+                <i class={app.icon} style={{ color: '#fff', fontSize: '1.15rem' }} />
+                <span style={{ fontWeight: 400 }}>{app.name}</span>
               </button>
             ))
           )}
@@ -95,11 +94,11 @@ export function SearchPanel() {
           style={{
             display: 'flex',
             alignItems: 'center',
-            margin: '8px 16px 14px',
+            margin: '8px 14px 14px',
             padding: '0 12px',
             gap: '10px',
             backgroundColor: focused ? '#ffffff' : 'rgba(255, 255, 255, 0.08)',
-            border: `1px solid ${focused ? 'var(--accent)' : 'rgba(255, 255, 255, 0.14)'}`,
+            border: `2px solid ${focused ? 'var(--accent)' : 'rgba(255, 255, 255, 0.14)'}`,
             color: focused ? '#111111' : '#ffffff',
           }}
         >
@@ -112,7 +111,7 @@ export function SearchPanel() {
               background: 'none',
               border: 'none',
               outline: 'none',
-              padding: '8px 0',
+              padding: '9px 0',
               fontSize: '13px',
               color: focused ? '#111111' : '#ffffff',
             }}

@@ -83,7 +83,7 @@
 
 /* CMD Terminal */
 .cmd-root {
-  background: #0c0f14;
+  background: #0c0c0c;
   color: #e2e8f0;
   font-family: var(--font-mono);
   font-size: 13px;
@@ -102,19 +102,33 @@
 
 .cmd-line.error { color: #f87171; }
 .cmd-line.warn { color: #fbbf24; }
-.cmd-line.info { color: #38bdf8; }
+.cmd-line.info { color: #e2e8f0; }
 .cmd-line.success { color: #4ade80; }
 
 .cmd-input-row {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 0;
   margin-top: 2px;
+  position: relative;
 }
 
 .cmd-prompt {
-  color: #4ade80;
-  white-space: nowrap;
+  color: #d4b828;
+  white-space: pre;
+}
+
+.cmd-block-cursor {
+  display: inline-block;
+  width: 8px;
+  height: 15px;
+  background: #d4b828;
+  vertical-align: text-bottom;
+  animation: cmd-blink 1.05s steps(1) infinite;
+}
+
+@keyframes cmd-blink {
+  50% { opacity: 0; }
 }
 
 .cmd-input {

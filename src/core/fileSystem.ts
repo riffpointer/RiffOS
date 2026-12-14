@@ -75,6 +75,7 @@ function createDefaultRoot(): FSNode {
           }),
         }),
         Downloads: makeDir('Downloads'),
+        Pictures: makeDir('Pictures'),
       }),
     }),
   });
@@ -86,6 +87,9 @@ class VirtualFileSystem {
 
   constructor() {
     this.root = this.load();
+    if (!this.exists('C:\\Users\\User\\Pictures')) {
+      this.mkdir('C:\\Users\\User\\Pictures', true);
+    }
   }
 
   private load(): FSNode {

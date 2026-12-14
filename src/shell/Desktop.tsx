@@ -8,15 +8,17 @@ export function Desktop() {
   const state = useWindowStore();
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
   const [marquee, setMarquee] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
-  const [sortAsc, setSortAsc] = useState(true);
+  const [sortByName, setSortByName] = useState<boolean | null>(null);
   const [iconSize, setIconSize] = useState<'normal' | 'large'>('normal');
   const [, setRefreshTick] = useState(0);
   const ctxPopRef = useRef<HTMLDivElement>(null);
   const [ctxAppId, setCtxAppId] = useState<string | null>(null);
 
-  const desktopApps = [...appRegistry.getDesktopApps()].sort((a, b) =>
-    sortAsc ? a.name.localeCompare(b.name) : b.name.localeCompare(a.name)
-  );
+  const rawApps = appRegistry.getDesktopApps();
+  const desktopApps =
+    sortByName === null
+      ? rawApps
+      : [...rawApps].sort((a, b) => (sortByName ? a.name.localeCompare(b.name) : b.name.localeCompare(a.name)));
 
   const onDesktopPointerDown = (e: PointerEvent) => {
     if ((e.target as HTMLElement).closest('.os-desktop-icon')) return;
@@ -112,7 +114,7 @@ export function Desktop() {
     <>
       <div
         class="os-wallpaper"
-        style={{ backgroundImage: `url("${state.wallpaper || 'res/wallpaper.svg'}")` }}
+        style={{ backgroundImage: `url("${state.wallpaper || 'res/wall.webp'}")` }}
       />
 
       <main
@@ -151,8 +153,8 @@ export function Desktop() {
               <i
                 class={app.icon}
                 style={{
-                  color: app.color,
-                  fontSize: iconSize === 'large' ? '2.2rem' : '1.8rem',
+                  color: '#ffffff',
+                  fontSize: iconSize === 'large' ? '2.2rem' : '1.85rem',
                 }}
               />
               <span>{app.name}</span>
@@ -237,10 +239,10 @@ export function Desktop() {
               class="os-menu-item"
               onClick={() => {
                 closeCtx();
-                setSortAsc(!sortAsc);
+                setSortByName(sortByName === true ? false : true);
               }}
             >
-              <i class="ri-sort-asc" /> Sort by Name ({sortAsc ? 'Z-A' : 'A-Z'})
+              <i class="ri-sort-asc" /> Sort by Name ({sortByName ? 'Z-A' : 'A-Z'})
             </button>
             <button
               type="button"

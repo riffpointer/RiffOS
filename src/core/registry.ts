@@ -9,7 +9,7 @@ const DEFAULT_REGISTRY: RegistryTree = {
   Software: {
     GlitterOS: {
       Personalization: {
-        Wallpaper: 'res/wallpaper.svg',
+        Wallpaper: 'res/wall.webp',
         LockScreenWallpaper: '',
         ShowSplash: false,
         Theme: 'dark',
@@ -29,9 +29,12 @@ const DEFAULT_REGISTRY: RegistryTree = {
       },
       Explorer: {
         QuickAccess: [
+          'C:\\Users',
           'C:\\Users\\User\\Desktop',
           'C:\\Users\\User\\Documents',
           'C:\\Users\\User\\Downloads',
+          'C:\\Users\\User\\Pictures',
+          'C:\\Recycle Bin',
         ],
         Defaults: {
           Extensions: {
@@ -75,7 +78,9 @@ class RegistryService {
           const merged = this.mergeDefaults(parsed, deepClone(DEFAULT_REGISTRY));
           const p = (merged.Software as RegistryTree)?.GlitterOS as RegistryTree | undefined;
           const pers = p?.Personalization as RegistryTree | undefined;
-          if (pers?.Wallpaper === 'res/default.svg') pers.Wallpaper = 'res/wallpaper.svg';
+          if (pers?.Wallpaper === 'res/default.svg' || pers?.Wallpaper === 'res/wallpaper.svg') {
+            pers.Wallpaper = 'res/wall.webp';
+          }
           return merged;
         }
       }

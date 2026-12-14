@@ -95,7 +95,7 @@ class WindowStore {
     brightness: 100,
     volume: 75,
     muted: false,
-    wallpaper: registry.get('Software.GlitterOS.Personalization.Wallpaper', 'res/wallpaper.svg'),
+    wallpaper: registry.get('Software.GlitterOS.Personalization.Wallpaper', 'res/wall.webp'),
     lockWallpaper: registry.get('Software.GlitterOS.Personalization.LockScreenWallpaper', ''),
     messageBox: null,
     inputDialog: null,

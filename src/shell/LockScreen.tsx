@@ -44,7 +44,7 @@ export function LockScreen() {
 
   if (!state.locked) return null;
 
-  const wp = state.lockWallpaper || state.wallpaper || 'res/wallpaper.svg';
+  const wp = state.lockWallpaper || state.wallpaper || 'res/wall.webp';
 
   const onPointerDown = (e: PointerEvent) => {
     const startY = e.clientY;

@@ -31,22 +31,24 @@ export default function TaskManagerApp(_props: AppProps) {
     ...state.windows.map((w, idx) => ({
       id: w.id,
       kind: 'window' as const,
+      icon: w.icon,
       pid: 1000 + idx * 12,
       name: w.title,
       user: 'User',
       status: w.minimized ? 'Minimized' : 'Running',
-      cpu: `${(1.2 + ((idx * 1.7) % 4)).toFixed(1)}%`,
-      mem: `${32 + idx * 14} MB`,
+      cpu: `${(1 + ((idx * 1.4) % 4)).toFixed(0)}%`,
+      mem: `${29 + idx * 14} MB`,
     })),
     ...services.map((s, idx) => ({
       id: s.id,
       kind: 'service' as const,
+      icon: 'ri-settings-3-line',
       pid: 400 + idx * 8,
-      name: s.name,
+      name: s.id,
       user: 'SYSTEM',
-      status: s.status,
-      cpu: s.status === 'running' ? '0.2%' : '0.0%',
-      mem: s.status === 'running' ? '12 MB' : '0 MB',
+      status: s.status === 'running' ? 'Running' : 'Stopped',
+      cpu: s.status === 'running' ? '1%' : '0%',
+      mem: s.status === 'running' ? '8 MB' : '0 MB',
     })),
   ];
 
@@ -76,26 +78,35 @@ export default function TaskManagerApp(_props: AppProps) {
   const linePts = hist.map((v, i) => `${(i / (hist.length - 1)) * 300},${100 - v}`).join(' ');
 
   return (
-    <div class="app-shell">
-      <div class="app-toolbar">
-        <button type="button" class={`os-btn ${tab === 'processes' ? 'primary' : ''}`} onClick={() => setTab('processes')}>
-          Processes
-        </button>
-        <button type="button" class={`os-btn ${tab === 'performance' ? 'primary' : ''}`} onClick={() => setTab('performance')}>
-          Performance
-        </button>
-        <button type="button" class={`os-btn ${tab === 'details' ? 'primary' : ''}`} onClick={() => setTab('details')}>
-          Details
-        </button>
-        <div style={{ flex: 1 }} />
-        <button type="button" class="os-btn danger" onClick={() => void killAll()}>
-          Kill all
-        </button>
+    <div class="app-shell" style={{ background: '#181818' }}>
+      <div style={{ display: 'flex', background: '#252526', borderBottom: '1px solid #333', padding: '0 8px' }}>
+        {(['processes', 'performance', 'details'] as const).map((t) => {
+          const active = tab === t;
+          return (
+            <button
+              key={t}
+              type="button"
+              onClick={() => setTab(t)}
+              style={{
+                padding: '9px 16px',
+                border: 'none',
+                borderBottom: active ? '2px solid transparent' : 'none',
+                background: active ? '#181818' : 'transparent',
+                color: active ? '#fff' : '#aaa',
+                fontSize: '13px',
+                cursor: 'pointer',
+                textTransform: 'capitalize',
+              }}
+            >
+              {t}
+            </button>
+          );
+        })}
       </div>
 
       {tab === 'performance' ? (
         <div class="app-split">
-          <aside class="app-sidebar" style={{ width: '170px' }}>
+          <aside class="app-sidebar" style={{ width: '175px', background: '#202020' }}>
             <button
               type="button"
               class={`app-sidebar-item ${perfMetric === 'cpu' ? 'active' : ''}`}
@@ -115,12 +126,12 @@ export default function TaskManagerApp(_props: AppProps) {
           </aside>
           <div class="app-main" style={{ padding: '18px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-              <h3 style={{ margin: 0 }}>{perfMetric === 'cpu' ? 'CPU' : 'Memory'}</h3>
-              <span style={{ fontSize: '20px', fontWeight: 700, color: strokeColor }}>
+              <h3 style={{ margin: 0, fontWeight: 400 }}>{perfMetric === 'cpu' ? 'CPU' : 'Memory'}</h3>
+              <span style={{ fontSize: '20px', fontWeight: 600, color: strokeColor }}>
                 {hist[hist.length - 1]}%
               </span>
             </div>
-            <svg viewBox="0 0 300 100" style={{ width: '100%', height: '200px', background: 'rgba(0,0,0,0.25)', border: '1px solid var(--border-color)' }}>
+            <svg viewBox="0 0 300 100" style={{ width: '100%', height: '200px', background: '#111', border: '1px solid #333' }}>
               {[20, 40, 60, 80].map((y) => (
                 <line key={y} x1="0" y1={y} x2="300" y2={y} stroke="rgba(255,255,255,0.06)" stroke-width="0.6" />
               ))}
@@ -130,7 +141,7 @@ export default function TaskManagerApp(_props: AppProps) {
               <polygon fill={strokeColor} fill-opacity="0.18" points={fillPts} />
               <polyline fill="none" stroke={strokeColor} stroke-width="1.8" points={linePts} />
             </svg>
-            <div style={{ display: 'flex', gap: '24px', fontSize: '12px', color: 'var(--text-muted)' }}>
+            <div style={{ display: 'flex', gap: '24px', fontSize: '12px', color: '#999' }}>
               <span>Cores: {navigator.hardwareConcurrency || 4}</span>
               <span>Active Windows: {state.windows.length}</span>
               <span>Services: {services.filter((s) => s.status === 'running').length}/{services.length} running</span>
@@ -139,7 +150,7 @@ export default function TaskManagerApp(_props: AppProps) {
         </div>
       ) : (
         <>
-          <div class="app-main">
+          <div class="app-main" style={{ padding: 0 }}>
             <table class="os-table">
               <thead>
                 <tr>
@@ -149,7 +160,6 @@ export default function TaskManagerApp(_props: AppProps) {
                   <th>Status</th>
                   <th>CPU</th>
                   <th>Memory</th>
-                  <th>Action</th>
                 </tr>
               </thead>
               <tbody>
@@ -159,42 +169,29 @@ export default function TaskManagerApp(_props: AppProps) {
                     class={selectedId === r.id ? 'selected' : ''}
                     style={{ cursor: 'pointer' }}
                     onClick={() => setSelectedId(r.id)}
+                    onDblClick={() => {
+                      if (r.kind === 'window') windowStore.focusWindow(r.id);
+                    }}
                   >
-                    <td>{r.name}</td>
+                    <td>
+                      <i class={r.icon} style={{ marginRight: '10px', opacity: 0.85 }} />
+                      {r.name}
+                    </td>
                     {tab === 'details' && <td style={{ fontFamily: 'var(--font-mono)' }}>{r.pid}</td>}
-                    {tab === 'details' && <td style={{ color: 'var(--text-muted)' }}>{r.user}</td>}
-                    <td style={{ color: r.status === 'stopped' ? '#f87171' : '#4ade80' }}>{r.status}</td>
+                    {tab === 'details' && <td style={{ color: '#aaa' }}>{r.user}</td>}
+                    <td style={{ color: r.status === 'Stopped' ? '#f87171' : '#ddd' }}>{r.status}</td>
                     <td>{r.cpu}</td>
                     <td>{r.mem}</td>
-                    <td style={{ display: 'flex', gap: '6px' }}>
-                      {r.kind === 'window' ? (
-                        <button type="button" class="os-btn" style={{ padding: '2px 8px', fontSize: '11px' }} onClick={() => windowStore.focusWindow(r.id)}>
-                          Focus
-                        </button>
-                      ) : r.status === 'running' ? (
-                        <button type="button" class="os-btn" style={{ padding: '2px 8px', fontSize: '11px' }} onClick={() => serviceManager.restart(r.id)}>
-                          Restart
-                        </button>
-                      ) : (
-                        <button type="button" class="os-btn primary" style={{ padding: '2px 8px', fontSize: '11px' }} onClick={() => serviceManager.start(r.id)}>
-                          Start
-                        </button>
-                      )}
-                    </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-          <div class="app-statusbar">
-            <span>Processes: {rows.length}</span>
-            <button
-              type="button"
-              class="os-btn danger"
-              style={{ padding: '2px 10px', fontSize: '11px' }}
-              disabled={!selectedRow}
-              onClick={endSelected}
-            >
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', padding: '10px 14px', background: '#252526', borderTop: '1px solid #333' }}>
+            <button type="button" class="os-btn" onClick={() => void killAll()}>
+              Kill all
+            </button>
+            <button type="button" class="os-btn" disabled={!selectedRow} style={{ opacity: selectedRow ? 1 : 0.5 }} onClick={endSelected}>
               End task
             </button>
           </div>

@@ -27,8 +27,8 @@ export default function CmdApp({ winId, args }: AppProps) {
     registry.get('Software.GlitterOS.Cmd.Aliases', {})
   );
   const [lines, setLines] = useState<OutputLine[]>([
-    { id: 1, text: 'RiffOS Command Prompt [Version 2.0.0]', kind: 'info' },
-    { id: 2, text: 'Type HELP for commands or RUNSMC <script.smc> to run SMC scripts.\n' },
+    { id: 1, text: 'RiffOS [Version 4.2.0.6969]' },
+    { id: 2, text: '(c) RiffPointer 2026. All rights reserved. Type HELP for help.\n' },
   ]);
   const [input, setInput] = useState('');
   const [history, setHistory] = useState<string[]>(() =>
@@ -37,6 +37,8 @@ export default function CmdApp({ winId, args }: AppProps) {
   const [histIdx, setHistIdx] = useState(-1);
   const [running, setRunning] = useState(false);
 
+  const [caretPos, setCaretPos] = useState(0);
+  const [focused, setFocused] = useState(true);
   const nextLineId = useRef(10);
   const endRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -376,20 +378,46 @@ export default function CmdApp({ winId, args }: AppProps) {
     <div class="cmd-root" onClick={() => inputRef.current?.focus()}>
       {lines.map((l) => (
         <div key={l.id} class={`cmd-line ${l.kind ?? ''}`}>
-          {l.text}
+          {l.id === 2 && l.text.includes('Type HELP for help.') ? (
+            <>
+              (c) RiffPointer 2026. All rights reserved. Type <span style={{ color: '#e8c84a' }}>HELP</span> for help.{'\n'}
+            </>
+          ) : (
+            l.text
+          )}
         </div>
       ))}
 
       {!running && (
-        <div class="cmd-input-row">
-          <span class="cmd-prompt">{cwd}&gt;</span>
+        <div class="cmd-input-row" style={{ position: 'relative' }}>
+          <span class="cmd-prompt">{cwd}&gt; </span>
+          <span style={{ whiteSpace: 'pre', color: '#f8fafc' }}>
+            {input.slice(0, caretPos)}
+            {focused && <span class="cmd-block-cursor" />}
+            {input.slice(caretPos)}
+          </span>
           <input
             ref={inputRef}
             type="text"
-            class="cmd-input"
+            aria-label="Command input"
             autofocus
             value={input}
-            onInput={(e) => setInput((e.target as HTMLInputElement).value)}
+            style={{
+              position: 'absolute',
+              inset: 0,
+              opacity: 0,
+              width: '100%',
+              cursor: 'text',
+            }}
+            onFocus={() => setFocused(true)}
+            onBlur={() => setFocused(false)}
+            onSelect={(e) => setCaretPos((e.target as HTMLInputElement).selectionStart ?? input.length)}
+            onInput={(e) => {
+              const el = e.target as HTMLInputElement;
+              setInput(el.value);
+              setCaretPos(el.selectionStart ?? el.value.length);
+            }}
+            onKeyUp={(e) => setCaretPos((e.target as HTMLInputElement).selectionStart ?? input.length)}
             onKeyDown={(e) => {
               if (e.key === 'Tab') {
                 e.preventDefault();
@@ -397,6 +425,7 @@ export default function CmdApp({ winId, args }: AppProps) {
               } else if (e.key === 'Enter') {
                 const val = input;
                 setInput('');
+                setCaretPos(0);
                 void runCommand(val);
               } else if (e.key === 'ArrowUp') {
                 e.preventDefault();
@@ -404,6 +433,7 @@ export default function CmdApp({ winId, args }: AppProps) {
                 if (history[next] !== undefined) {
                   setHistIdx(next);
                   setInput(history[next]);
+                  setCaretPos(history[next].length);
                 }
               } else if (e.key === 'ArrowDown') {
                 e.preventDefault();
@@ -411,9 +441,11 @@ export default function CmdApp({ winId, args }: AppProps) {
                 if (next < 0) {
                   setHistIdx(-1);
                   setInput('');
+                  setCaretPos(0);
                 } else if (history[next] !== undefined) {
                   setHistIdx(next);
                   setInput(history[next]);
+                  setCaretPos(history[next].length);
                 }
               }
             }}

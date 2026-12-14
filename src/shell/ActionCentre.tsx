@@ -2,6 +2,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { eventBus } from '../core/eventBus';
 import { notificationService, type NotificationItem } from '../core/notificationService';
 import { serviceManager } from '../core/serviceManager';
+import { tileHandlers } from '../core/tileEffect';
 import { windowStore, useWindowStore } from '../core/windowStore';
 
 function formatNotifTime(ts: number): string {
@@ -29,6 +30,8 @@ export function ActionCentre() {
     };
   }, []);
 
+  const volVal = state.muted ? 0 : state.volume;
+
   return (
     <>
       {state.actionCentreOpen && (
@@ -38,16 +41,11 @@ export function ActionCentre() {
         />
       )}
       <aside class={`os-action-centre ${state.actionCentreOpen ? 'open' : ''}`} aria-label="Action Centre">
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', paddingBottom: '10px', borderBottom: '1px solid #3a3a3a' }}>
-          <div>
-            <strong style={{ fontSize: '1rem' }}>Action Centre</strong>
-            <div style={{ fontSize: '0.75rem', color: '#999', marginTop: '2px' }}>
-              {new Date().toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' })}
-            </div>
-          </div>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', paddingBottom: '12px', borderBottom: '1px solid #3a3a3a' }}>
+          <span style={{ fontSize: '1rem', fontWeight: 600, color: '#fff' }}>Action Centre</span>
           <button
             type="button"
-            style={{ background: 'none', border: 'none', color: 'var(--accent)', fontSize: '0.78rem', cursor: 'pointer' }}
+            style={{ background: 'none', border: 'none', color: 'var(--accent)', fontSize: '0.78rem', cursor: 'pointer', padding: 0 }}
             onClick={() => notificationService.clearAll()}
           >
             Clear all
@@ -127,84 +125,92 @@ export function ActionCentre() {
           )}
         </div>
 
-        <div class="os-ac-tiles">
-          <button type="button" class={`os-ac-tile ${wifi && !airplane ? 'active' : ''}`} onClick={() => setWifi(!wifi)}>
-            <i class="ri-wifi-line" style={{ fontSize: '18px' }} />
-            <span>Wi-Fi</span>
-          </button>
-          <button type="button" class={`os-ac-tile ${bt && !airplane ? 'active' : ''}`} onClick={() => setBt(!bt)}>
-            <i class="ri-bluetooth-line" style={{ fontSize: '18px' }} />
-            <span>Bluetooth</span>
-          </button>
-          <button type="button" class={`os-ac-tile ${airplane ? 'active' : ''}`} onClick={() => setAirplane(!airplane)}>
-            <i class="ri-plane-line" style={{ fontSize: '18px' }} />
-            <span>Airplane</span>
-          </button>
-          <button
-            type="button"
-            class={`os-ac-tile ${state.nightMode ? 'active' : ''}`}
-            onClick={() => windowStore.setPartial({ nightMode: !state.nightMode })}
-          >
-            <i class="ri-moon-clear-line" style={{ fontSize: '18px' }} />
-            <span>Night Light</span>
-          </button>
-          <button
-            type="button"
-            class={`os-ac-tile ${state.batterySaver ? 'active' : ''}`}
-            onClick={() => windowStore.setPartial({ batterySaver: !state.batterySaver })}
-          >
-            <i class="ri-battery-2-charge-line" style={{ fontSize: '18px' }} />
-            <span>Battery Saver</span>
-          </button>
-          <button
-            type="button"
-            class={`os-ac-tile ${state.brightness > 50 ? 'active' : ''}`}
-            onClick={() => windowStore.setPartial({ brightness: state.brightness > 50 ? 45 : 100 })}
-          >
-            <i class="ri-sun-line" style={{ fontSize: '18px' }} />
-            <span>Brightness</span>
-          </button>
-        </div>
+        <div style={{ marginTop: 'auto', paddingTop: '12px', borderTop: '1px solid rgba(255, 255, 255, 0.08)', display: 'flex', flexDirection: 'column', gap: '14px' }}>
+          <div class="os-ac-tiles">
+            <button type="button" class={`os-ac-tile win10-tile ${wifi && !airplane ? 'active' : ''}`} {...tileHandlers()} onClick={() => setWifi(!wifi)}>
+              <i class="ri-wifi-line" style={{ fontSize: '1.2rem' }} />
+              <span>Wi-Fi</span>
+            </button>
+            <button type="button" class={`os-ac-tile win10-tile ${bt && !airplane ? 'active' : ''}`} {...tileHandlers()} onClick={() => setBt(!bt)}>
+              <i class="ri-bluetooth-line" style={{ fontSize: '1.2rem' }} />
+              <span>Bluetooth</span>
+            </button>
+            <button type="button" class={`os-ac-tile win10-tile ${airplane ? 'active' : ''}`} {...tileHandlers()} onClick={() => setAirplane(!airplane)}>
+              <i class="ri-plane-line" style={{ fontSize: '1.2rem' }} />
+              <span>Airplane</span>
+            </button>
+            <button
+              type="button"
+              class={`os-ac-tile win10-tile ${state.nightMode ? 'active' : ''}`}
+              {...tileHandlers()}
+              onClick={() => windowStore.setPartial({ nightMode: !state.nightMode })}
+            >
+              <i class="ri-moon-clear-line" style={{ fontSize: '1.2rem' }} />
+              <span>Night Mode</span>
+            </button>
+            <button
+              type="button"
+              class={`os-ac-tile win10-tile ${state.batterySaver ? 'active' : ''}`}
+              {...tileHandlers()}
+              onClick={() => windowStore.setPartial({ batterySaver: !state.batterySaver })}
+            >
+              <i class="ri-battery-2-charge-line" style={{ fontSize: '1.2rem' }} />
+              <span>Battery Saver</span>
+            </button>
+            <button
+              type="button"
+              class={`os-ac-tile win10-tile ${state.brightness > 50 ? 'active' : ''}`}
+              {...tileHandlers()}
+              onClick={() => windowStore.setPartial({ brightness: state.brightness > 50 ? 45 : 100 })}
+            >
+              <i class="ri-sun-line" style={{ fontSize: '1.2rem' }} />
+              <span>Brightness</span>
+            </button>
+          </div>
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-          <label style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '13px' }}>
-            <button
-              type="button"
-              class="os-btn"
-              style={{ padding: '5px 8px' }}
-              title="Mute/Unmute"
-              onClick={() => windowStore.setPartial({ muted: !state.muted })}
-            >
-              <i class={state.muted || state.volume === 0 ? 'ri-volume-mute-line' : 'ri-volume-up-line'} />
-            </button>
-            <input
-              type="range"
-              min={0}
-              max={100}
-              value={state.muted ? 0 : state.volume}
-              style={{ flex: 1 }}
-              onInput={(e) => windowStore.setPartial({ volume: Number((e.target as HTMLInputElement).value), muted: false })}
-            />
-          </label>
-          <label style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '13px' }}>
-            <button
-              type="button"
-              class="os-btn"
-              style={{ padding: '5px 8px' }}
-              title="Toggle Brightness"
-              onClick={() => windowStore.setPartial({ brightness: state.brightness > 40 ? 35 : 100 })}
-            >
-              <i class="ri-sun-line" />
-            </button>
-            <input
-              type="range"
-              min={25}
-              max={100}
-              value={state.brightness}
-              style={{ flex: 1 }}
-              onInput={(e) => windowStore.setPartial({ brightness: Number((e.target as HTMLInputElement).value) })}
-            />
-          </label>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+              <button
+                type="button"
+                class={`os-ac-icon-tile win10-tile ${state.muted ? 'active' : ''}`}
+                title="Mute/Unmute"
+                {...tileHandlers()}
+                onClick={() => windowStore.setPartial({ muted: !state.muted })}
+              >
+                <i class={state.muted || state.volume === 0 ? 'ri-volume-mute-line' : 'ri-volume-up-line'} />
+              </button>
+              <input
+                type="range"
+                class="os-ac-slider"
+                min={0}
+                max={100}
+                value={volVal}
+                style={{ '--slider-fill': `${volVal}%` } as Record<string, string>}
+                onInput={(e) => windowStore.setPartial({ volume: Number((e.target as HTMLInputElement).value), muted: false })}
+              />
+            </div>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+              <button
+                type="button"
+                class={`os-ac-icon-tile win10-tile ${state.brightness < 100 ? 'active' : ''}`}
+                title="Toggle Brightness"
+                {...tileHandlers()}
+                onClick={() => windowStore.setPartial({ brightness: state.brightness > 40 ? 35 : 100 })}
+              >
+                <i class="ri-sun-line" />
+              </button>
+              <input
+                type="range"
+                class="os-ac-slider"
+                min={25}
+                max={100}
+                value={state.brightness}
+                style={{ '--slider-fill': `${((state.brightness - 25) / 75) * 100}%` } as Record<string, string>}
+                onInput={(e) => windowStore.setPartial({ brightness: Number((e.target as HTMLInputElement).value) })}
+              />
+            </div>
+          </div>
         </div>
       </aside>
     </>

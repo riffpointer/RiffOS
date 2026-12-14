@@ -1,17 +1,18 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { processManager } from '../core/processManager';
+import { tileHandlers } from '../core/tileEffect';
 import { windowStore, useWindowStore } from '../core/windowStore';
 
 function showAnchoredPopover(popoverEl: HTMLElement | null, triggerEl: HTMLElement | null) {
   if (!popoverEl || !triggerEl) return;
   const rect = triggerEl.getBoundingClientRect();
-  popoverEl.style.top = `${rect.bottom + 2}px`;
+  popoverEl.style.top = '36px';
   if (rect.left > window.innerWidth / 2) {
     popoverEl.style.left = 'auto';
-    popoverEl.style.right = `${Math.max(4, window.innerWidth - rect.right)}px`;
+    popoverEl.style.right = `${Math.max(0, window.innerWidth - rect.right)}px`;
   } else {
     popoverEl.style.right = 'auto';
-    popoverEl.style.left = `${Math.max(4, rect.left)}px`;
+    popoverEl.style.left = `${Math.max(0, rect.left)}px`;
   }
   if (!popoverEl.matches(':popover-open')) popoverEl.showPopover();
 }
@@ -48,8 +49,15 @@ export function MenuBar() {
   const activeWin = state.windows.find((w) => w.id === state.activeWindowId);
   const activeName = activeWin?.title ?? 'Desktop';
 
-  const dateLabel = now.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
-  const timeLabel = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const dateLabel = now.toDateString();
+  const timeLabel = now
+    .toLocaleTimeString([], {
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hour12: true,
+    })
+    .toUpperCase();
 
   const ms = state.batterySaver ? 0 : now.getMilliseconds();
   const secDeg = (now.getSeconds() + ms / 1000) * 6;
@@ -58,9 +66,8 @@ export function MenuBar() {
 
   const tzOffsetMin = -now.getTimezoneOffset();
   const tzSign = tzOffsetMin >= 0 ? '+' : '-';
-  const tzH = String(Math.floor(Math.abs(tzOffsetMin) / 60)).padStart(2, '0');
-  const tzM = String(Math.abs(tzOffsetMin) % 60).padStart(2, '0');
-  const tzString = `${Intl.DateTimeFormat().resolvedOptions().timeZone} (UTC${tzSign}${tzH}:${tzM})`;
+  const tzHrs = Math.abs(tzOffsetMin) / 60;
+  const tzString = `${Intl.DateTimeFormat().resolvedOptions().timeZone} (UTC${tzSign}${tzHrs})`;
 
   const year = calDate.getFullYear();
   const month = calDate.getMonth();
@@ -104,11 +111,12 @@ export function MenuBar() {
           onClick={(e) => toggleMenu(sysMenuRef, e.currentTarget)}
           onMouseEnter={(e) => hoverMenu(sysMenuRef, e.currentTarget)}
         >
-          <i class="ri-sparkling-fill" style={{ color: 'var(--accent)', fontSize: '15px' }} />
-          <strong>RiffOS</strong>
+          <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+            <path fill-rule="evenodd" d="M8 0a5 5 0 0 0-5 5c0 2.64 1.65 5.68 4 6.22V12l-.7.7a.5.5 0 0 0 .35.85h2.7a.5.5 0 0 0 .35-.85L9 12v-.78c2.35-.54 4-3.58 4-6.22a5 5 0 0 0-5-5m0 12.75c.6 1.3-.3 2.5-1.1 3.25h-.7c.9-.7 1.7-1.8 1.2-3.25z" />
+          </svg>
         </button>
 
-        <div ref={sysMenuRef} class="os-popover-menu" {...({ popover: 'auto' } as Record<string, unknown>)}>
+        <div ref={sysMenuRef} class="os-popover-menu" style={{ minWidth: '180px' }} {...({ popover: 'auto' } as Record<string, unknown>)}>
           <button
             type="button"
             class="os-menu-item"
@@ -117,7 +125,7 @@ export function MenuBar() {
               windowStore.setPartial({ aboutOpen: true });
             }}
           >
-            <i class="ri-information-line" /> About RiffOS
+            About RiffOS
           </button>
           <div class="os-menu-sep" />
           <button
@@ -128,17 +136,7 @@ export function MenuBar() {
               processManager.launchApp('controlpanel');
             }}
           >
-            <i class="ri-settings-3-line" /> Control Panel
-          </button>
-          <button
-            type="button"
-            class="os-menu-item"
-            onClick={() => {
-              closeAllPopovers();
-              processManager.launchApp('taskmanager');
-            }}
-          >
-            <i class="ri-pulse-line" /> Task Manager
+            Control Panel
           </button>
           <div class="os-menu-sep" />
           <button
@@ -149,7 +147,7 @@ export function MenuBar() {
               windowStore.setPartial({ sleeping: true });
             }}
           >
-            <i class="ri-moon-line" /> Sleep
+            Sleep
           </button>
           <button
             type="button"
@@ -159,7 +157,7 @@ export function MenuBar() {
               windowStore.setPartial({ locked: true });
             }}
           >
-            <i class="ri-lock-line" /> Lock
+            Lock
           </button>
           <button
             type="button"
@@ -173,25 +171,32 @@ export function MenuBar() {
               if (res === 'yes') location.reload();
             }}
           >
-            <i class="ri-restart-line" /> Restart
+            Restart
           </button>
           <button
             type="button"
-            class="os-menu-item danger"
-            onClick={async () => {
+            class="os-menu-item"
+            onClick={async (e) => {
               closeAllPopovers();
               const res = await windowStore.messageBox('Shut Down', 'Are you sure you want to shut down RiffOS?', {
                 buttons: 'yesno',
                 icon: 'ri-shut-down-line',
               });
               if (res === 'yes') {
-                document.body.style.transition = 'opacity 1.5s';
-                document.body.style.opacity = '0';
-                setTimeout(() => location.reload(), 1800);
+                if (e.ctrlKey) {
+                  document.body.style.transition = 'transform 0.6s ease-out, opacity 0.6s ease-out';
+                  document.body.style.transform = 'scale(3)';
+                  document.body.style.opacity = '0';
+                  setTimeout(() => location.reload(), 700);
+                } else {
+                  document.body.style.transition = 'opacity 1.5s';
+                  document.body.style.opacity = '0';
+                  setTimeout(() => location.reload(), 1800);
+                }
               }
             }}
           >
-            <i class="ri-shut-down-line" /> Power off...
+            Power off...
           </button>
         </div>
 
@@ -215,7 +220,7 @@ export function MenuBar() {
                   windowStore.minimizeWindow(activeWin.id);
                 }}
               >
-                <i class="ri-subtract-line" /> Minimize {activeWin.title}
+                Minimize {activeWin.title}
               </button>
               <button
                 type="button"
@@ -225,7 +230,7 @@ export function MenuBar() {
                   windowStore.toggleMaximize(activeWin.id);
                 }}
               >
-                <i class="ri-checkbox-blank-line" /> {activeWin.maximized ? 'Restore' : 'Maximize'}
+                {activeWin.maximized ? 'Restore' : 'Maximize'}
               </button>
               <div class="os-menu-sep" />
               <button
@@ -236,7 +241,7 @@ export function MenuBar() {
                   windowStore.closeWindow(activeWin.id);
                 }}
               >
-                <i class="ri-close-line" /> Quit {activeWin.title}
+                Close Application
               </button>
             </>
           ) : (
@@ -248,7 +253,7 @@ export function MenuBar() {
                 processManager.launchApp('controlpanel', { section: 'background' });
               }}
             >
-              <i class="ri-palette-line" /> Personalize Desktop
+              Personalize Desktop
             </button>
           )}
         </div>
@@ -268,33 +273,35 @@ export function MenuBar() {
         <div
           ref={calPopRef}
           class="os-popover-menu"
-          style={{ width: '260px', padding: '12px' }}
+          style={{ width: '272px', padding: '12px' }}
           {...({ popover: 'auto' } as Record<string, unknown>)}
         >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
             <button
               type="button"
-              class="os-btn"
-              style={{ padding: '2px 8px' }}
+              class="os-btn win10-tile"
+              style={{ padding: '4px 10px' }}
+              {...tileHandlers()}
               onClick={() => setCalDate(new Date(year, month - 1, 1))}
             >
               <i class="ri-arrow-left-s-line" />
             </button>
-            <strong style={{ fontSize: '13px' }}>
+            <span style={{ fontSize: '14px', fontWeight: 500 }}>
               {calDate.toLocaleDateString([], { month: 'long', year: 'numeric' })}
-            </strong>
+            </span>
             <button
               type="button"
-              class="os-btn"
-              style={{ padding: '2px 8px' }}
+              class="os-btn win10-tile"
+              style={{ padding: '4px 10px' }}
+              {...tileHandlers()}
               onClick={() => setCalDate(new Date(year, month + 1, 1))}
             >
               <i class="ri-arrow-right-s-line" />
             </button>
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: '2px', textAlign: 'center', fontSize: '12px' }}>
-            {['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'].map((d) => (
-              <div key={d} style={{ color: 'var(--text-muted)', padding: '3px 0' }}>{d}</div>
+            {['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'].map((d) => (
+              <div key={d} style={{ color: '#888', padding: '4px 0', fontSize: '11px' }}>{d}</div>
             ))}
             {Array.from({ length: firstDay }).map((_, idx) => (
               <div key={`e-${idx}`} />
@@ -305,14 +312,18 @@ export function MenuBar() {
               return (
                 <div
                   key={day}
+                  class="win10-tile"
+                  {...tileHandlers({ tilt: true, ripple: false, glow: true })}
                   style={{
-                    padding: '4px 0',
-                    background: isToday ? 'var(--accent)' : undefined,
-                    color: isToday ? '#fff' : undefined,
-                    fontWeight: isToday ? 700 : undefined,
+                    padding: '6px 0',
+                    border: isToday ? '1px solid var(--accent)' : '1px solid rgba(255,255,255,0.06)',
+                    background: isToday ? 'var(--accent)' : 'rgba(255,255,255,0.02)',
+                    color: isToday ? '#fff' : '#eee',
+                    fontWeight: isToday ? 700 : 400,
+                    cursor: 'default',
                   }}
                 >
-                  {day}
+                  <span>{day}</span>
                 </div>
               );
             })}
@@ -332,11 +343,11 @@ export function MenuBar() {
         <div
           ref={clkPopRef}
           class="os-popover-menu"
-          style={{ width: '220px', padding: '14px', alignItems: 'center' }}
+          style={{ width: '230px', padding: '16px', alignItems: 'center' }}
           {...({ popover: 'auto' } as Record<string, unknown>)}
         >
           <svg viewBox="0 0 100 100" width="130" height="130">
-            <circle cx="50" cy="50" r="45" fill="none" stroke="var(--border-color)" stroke-width="2" />
+            <circle cx="50" cy="50" r="45" fill="none" stroke="#ffffff" stroke-width="2" />
             {Array.from({ length: 12 }).map((_, i) => (
               <line
                 key={i}
@@ -344,28 +355,27 @@ export function MenuBar() {
                 y1="9"
                 x2="50"
                 y2="14"
-                stroke="#888"
+                stroke="#999"
                 stroke-width="1.5"
                 transform={`rotate(${i * 30} 50 50)`}
               />
             ))}
-            <line x1="50" y1="50" x2="50" y2="27" stroke="currentColor" stroke-width="3" stroke-linecap="round" transform={`rotate(${hrDeg} 50 50)`} />
-            <line x1="50" y1="50" x2="50" y2="17" stroke="currentColor" stroke-width="2" stroke-linecap="round" transform={`rotate(${minDeg} 50 50)`} />
-            <line x1="50" y1="50" x2="50" y2="13" stroke="var(--accent)" stroke-width="1.2" stroke-linecap="round" transform={`rotate(${secDeg} 50 50)`} />
-            <circle cx="50" cy="50" r="2.5" fill="var(--accent)" />
+            <line x1="50" y1="50" x2="50" y2="27" stroke="#ffffff" stroke-width="3" stroke-linecap="round" transform={`rotate(${hrDeg} 50 50)`} />
+            <line x1="50" y1="50" x2="50" y2="17" stroke="#ffffff" stroke-width="2" stroke-linecap="round" transform={`rotate(${minDeg} 50 50)`} />
+            <line x1="50" y1="50" x2="50" y2="13" stroke="#e81123" stroke-width="1.2" stroke-linecap="round" transform={`rotate(${secDeg} 50 50)`} />
+            <circle cx="50" cy="50" r="2.5" fill="#ffffff" />
           </svg>
-          <div style={{ fontSize: '17px', fontWeight: 700, marginTop: '8px' }}>
-            {now.toLocaleTimeString()}
+          <div style={{ fontSize: '18px', fontWeight: 700, marginTop: '10px', color: '#fff' }}>
+            {timeLabel}
           </div>
-          <div style={{ fontSize: '11px', color: 'var(--text-muted)', textAlign: 'center', marginTop: '2px' }}>
+          <div style={{ fontSize: '11px', color: '#999', textAlign: 'center', marginTop: '2px' }}>
             {tzString}
           </div>
         </div>
 
         <button
           type="button"
-          class="os-mbar-btn"
-          style={state.actionCentreOpen ? { background: 'rgba(255, 255, 255, 0.14)', color: '#fff' } : undefined}
+          class={`os-mbar-btn ${state.actionCentreOpen ? 'active' : ''}`}
           title="Action Centre"
           onClick={() => windowStore.setPartial({ actionCentreOpen: !state.actionCentreOpen })}
         >

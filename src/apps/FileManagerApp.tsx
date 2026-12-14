@@ -7,7 +7,7 @@ import { registry } from '../core/registry';
 import { windowStore } from '../core/windowStore';
 
 function getFileIcon(item: FSStat): { icon: string; color: string } {
-  if (item.type === 'dir') return { icon: 'ri-folder-fill', color: '#f59e0b' };
+  if (item.type === 'dir') return { icon: 'ri-folder-fill', color: '#f4c430' };
   const ext = VirtualFileSystem.extName(item.name);
   if (ext === 'smc') return { icon: 'ri-terminal-box-fill', color: '#10b981' };
   if (ext === 'md' || ext === 'txt') return { icon: 'ri-file-text-fill', color: '#38bdf8' };
@@ -217,24 +217,32 @@ export default function FileManagerApp({ args }: AppProps) {
         </div>
       )}
 
-      <div class="app-toolbar">
-        <button type="button" class="os-btn" disabled={histPos <= 0} onClick={() => setHistPos((p) => Math.max(0, p - 1))} title="Back">
+      <div class="app-toolbar" style={{ background: '#252526', borderBottom: '1px solid #333', gap: '4px' }}>
+        <button type="button" style={{ background: 'none', border: 'none', color: histPos <= 0 ? '#555' : '#ddd', cursor: 'pointer', padding: '5px 8px' }} disabled={histPos <= 0} onClick={() => setHistPos((p) => Math.max(0, p - 1))} title="Back">
           <i class="ri-arrow-left-line" />
         </button>
-        <button type="button" class="os-btn" disabled={histPos >= history.length - 1} onClick={() => setHistPos((p) => Math.min(history.length - 1, p + 1))} title="Forward">
+        <button type="button" style={{ background: 'none', border: 'none', color: histPos >= history.length - 1 ? '#555' : '#ddd', cursor: 'pointer', padding: '5px 8px' }} disabled={histPos >= history.length - 1} onClick={() => setHistPos((p) => Math.min(history.length - 1, p + 1))} title="Forward">
           <i class="ri-arrow-right-line" />
         </button>
-        <button type="button" class="os-btn" onClick={() => navigate(VirtualFileSystem.parentDir(cwd))} title="Up">
+        <button type="button" style={{ background: 'none', border: 'none', color: '#ddd', cursor: 'pointer', padding: '5px 8px' }} onClick={() => navigate(VirtualFileSystem.parentDir(cwd))} title="Up">
           <i class="ri-arrow-up-line" />
         </button>
-        <button type="button" class="os-btn" onClick={() => setTick((t) => t + 1)} title="Refresh">
+        <button type="button" style={{ background: 'none', border: 'none', color: '#ddd', cursor: 'pointer', padding: '5px 8px' }} onClick={() => setTick((t) => t + 1)} title="Refresh">
           <i class="ri-refresh-line" />
+        </button>
+        <button
+          type="button"
+          style={{ background: 'none', border: 'none', color: '#ddd', cursor: 'pointer', padding: '5px 8px' }}
+          title={view === 'grid' ? 'Switch to Details' : 'Switch to Large Icons'}
+          onClick={() => setView(view === 'grid' ? 'details' : 'grid')}
+        >
+          <i class={view === 'grid' ? 'ri-grid-fill' : 'ri-list-check'} />
         </button>
 
         <input
           type="text"
           class="os-input"
-          style={{ flex: 1, minWidth: '160px' }}
+          style={{ flex: 1, minWidth: '160px', background: '#181818', borderColor: '#3a3a3a' }}
           value={addr}
           onInput={(e) => setAddr((e.target as HTMLInputElement).value)}
           onKeyDown={(e) => {
@@ -242,63 +250,59 @@ export default function FileManagerApp({ args }: AppProps) {
           }}
         />
 
-        <button type="button" class="os-btn" onClick={() => void createFolder()} title="New Folder">
+        <button type="button" style={{ background: 'none', border: 'none', color: '#ddd', cursor: 'pointer', padding: '5px 8px' }} onClick={() => void createFolder()} title="New Folder">
           <i class="ri-folder-add-line" />
         </button>
-        <button type="button" class="os-btn" onClick={() => void createFile()} title="New File">
+        <button type="button" style={{ background: 'none', border: 'none', color: '#ddd', cursor: 'pointer', padding: '5px 8px' }} onClick={() => void createFile()} title="New File">
           <i class="ri-file-add-line" />
         </button>
-        <select
-          class="os-input"
-          style={{ width: 'auto' }}
-          value={view}
-          onChange={(e) => setView((e.target as HTMLSelectElement).value as 'grid' | 'details')}
-        >
-          <option value="grid">Large icons</option>
-          <option value="details">Details</option>
-        </select>
       </div>
 
       <div class="app-split">
-        <aside class="app-sidebar">
-          <div style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', padding: '4px 8px' }}>
-            Quick Access
+        <aside class="app-sidebar" style={{ width: '195px', background: '#222222', borderRight: '1px solid #333' }}>
+          <div style={{ fontSize: '11px', fontWeight: 600, color: '#888', padding: '6px 10px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+            QUICK ACCESS
           </div>
-          {quickAccess.map((qa) => (
-            <button
-              key={qa}
-              type="button"
-              class={`app-sidebar-item ${cwd.toLowerCase() === qa.toLowerCase() ? 'active' : ''}`}
-              onClick={() => navigate(qa)}
-              onContextMenu={(e) => {
-                e.preventDefault();
-                const next = quickAccess.filter((x) => x !== qa);
-                registry.set('Software.GlitterOS.Explorer.QuickAccess', next);
-                setTick((t) => t + 1);
-              }}
-              title="Right-click to unpin"
-            >
-              <i class="ri-folder-fill" style={{ color: '#f59e0b' }} />
-              <span>{VirtualFileSystem.baseName(qa)}</span>
-            </button>
-          ))}
-          <div class="os-menu-sep" />
-          <button type="button" class={`app-sidebar-item ${cwd === 'C:\\Users\\User' ? 'active' : ''}`} onClick={() => navigate('C:\\Users\\User')}>
-            <i class="ri-user-3-fill" style={{ color: 'var(--accent)' }} />
-            <span>User</span>
-          </button>
+          {quickAccess.map((qa) => {
+            const base = VirtualFileSystem.baseName(qa);
+            const icon =
+              base === 'Users' ? 'ri-group-line' :
+              base === 'Desktop' ? 'ri-computer-line' :
+              base === 'Documents' ? 'ri-file-text-line' :
+              base === 'Downloads' ? 'ri-download-2-line' :
+              base === 'Pictures' ? 'ri-image-line' :
+              base === 'Recycle Bin' ? 'ri-delete-bin-line' : 'ri-folder-line';
+            return (
+              <button
+                key={qa}
+                type="button"
+                class={`app-sidebar-item ${cwd.toLowerCase() === qa.toLowerCase() ? 'active' : ''}`}
+                onClick={() => navigate(qa)}
+                onContextMenu={(e) => {
+                  e.preventDefault();
+                  const next = quickAccess.filter((x) => x !== qa);
+                  registry.set('Software.GlitterOS.Explorer.QuickAccess', next);
+                  setTick((t) => t + 1);
+                }}
+                title="Right-click to unpin"
+              >
+                <i class={icon} style={{ color: '#2196f3' }} />
+                <span>{base}</span>
+              </button>
+            );
+          })}
+          <div style={{ fontSize: '11px', fontWeight: 600, color: '#888', padding: '10px 10px 4px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+            DRIVES
+          </div>
           <button type="button" class={`app-sidebar-item ${cwd === 'C:\\' ? 'active' : ''}`} onClick={() => navigate('C:\\')}>
-            <i class="ri-hard-drive-2-fill" style={{ color: 'var(--accent)' }} />
+            <i class="ri-hard-drive-2-line" style={{ color: '#2196f3' }} />
             <span>Local Disk (C:)</span>
-          </button>
-          <button type="button" class={`app-sidebar-item ${cwd === 'C:\\Recycle Bin' ? 'active' : ''}`} onClick={() => navigate('C:\\Recycle Bin')}>
-            <i class="ri-delete-bin-fill" style={{ color: '#94a3b8' }} />
-            <span>Recycle Bin</span>
           </button>
         </aside>
 
         <div
           class="app-main"
+          style={{ background: '#141414' }}
           onClick={() => setSelected(new Set())}
           onContextMenu={(e) => openContext(e, null)}
         >
